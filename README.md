@@ -19,8 +19,8 @@
 
 > **手写归档功能**已拆分至独立脚本「小雅作业华为笔记导出」（作业题目自动转手写，导出 .hinote / PDF / JPG），需要的同学单独安装：
 >
-> - 境内直装（推荐）：https://scriptcat.org/scripts/code/8408/%E5%B0%8F%E9%9B%85%E4%BD%9C%E4%B8%9A%E5%8D%8E%E4%B8%BA%E7%AC%94%E8%AE%B0%E5%AF%BC%E5%87%BA.user.js
-> - Greasyfork（需能访问）：https://update.greasyfork.org/scripts/599858/%E5%B0%8F%E9%9B%85%E4%BD%9C%E4%B8%9A%E5%8D%8E%E4%B8%BA%E7%AC%94%E8%AE%B0%E5%AF%BC%E5%87%BA.user.js
+> - 境内直装（推荐）：[小雅作业华为笔记导出.user.js](https://scriptcat.org/scripts/code/8408/%E5%B0%8F%E9%9B%85%E4%BD%9C%E4%B8%9A%E5%8D%8E%E4%B8%BA%E7%AC%94%E8%AE%B0%E5%AF%BC%E5%87%BA.user.js)
+> - Greasyfork（需能访问）：[小雅作业华为笔记导出.user.js](https://update.greasyfork.org/scripts/599858/%E5%B0%8F%E9%9B%85%E4%BD%9C%E4%B8%9A%E5%8D%8E%E4%B8%BA%E7%AC%94%E8%AE%B0%E5%AF%BC%E5%87%BA.user.js)
 
 ## 安装
 
