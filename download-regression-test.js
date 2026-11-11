@@ -5,7 +5,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
 
-const SCRIPT = fs.readFileSync(path.join(__dirname, '小雅辅助工具 .user.js'), 'utf8');
+const SCRIPT = fs.readFileSync(path.join(__dirname, '小雅辅助工具.user.js'), 'utf8');
 const LOCAL_SCRIPT_VERSION = '3.7.3.9';
 const PUBLISHED_MANIFEST_VERSION = '3.7.3.9';
 const LATEST_MANIFEST = JSON.parse(fs.readFileSync(path.join(__dirname, 'xy-script.latest.json'), 'utf8'));

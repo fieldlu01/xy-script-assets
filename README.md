@@ -32,10 +32,10 @@
 ## 安装
 
 1. 安装 Tampermonkey 浏览器扩展
-2. [点击安装最新版脚本](https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7%20.user.js)
+2. [点击安装最新版脚本](https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js)
 3. 打开小雅平台即可使用
 
-> 脚本已启用 Gitee 自动更新（`@updateURL` / `@downloadURL`），并内置「检查更新」面板，有新版会自动提示。
+> 脚本通过 Gitee 版本清单（`xy-script.latest.json`）比对版本：面板头部「检查更新」可手动检查，页面加载时也会做一次静默检查（6 小时内不重复），发现新版会提示并由你确认后打开下载页。
 
 ---
 
