@@ -35,7 +35,7 @@
 2. [点击安装最新版脚本](https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js)
 3. 打开小雅平台即可使用
 
-> 脚本通过 Gitee 版本清单（`xy-script.latest.json`）比对版本：面板头部「检查更新」可手动检查，页面加载时也会做一次静默检查（6 小时内不重复），发现新版会提示并由你确认后打开下载页。
+> 更新有两条路，并存互不冲突：脚本管理器（Tampermonkey / 脚本猫）按 `@updateURL` / `@downloadURL` 原生自动跟进新版；面板头部「检查更新」通过 Gitee 版本清单（`xy-script.latest.json`）手动核对，页面加载时也会静默查一次（6 小时内不重复），发现新版会提示并由你确认后打开下载页。
 
 ---
 
