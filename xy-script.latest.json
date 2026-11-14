@@ -1,10 +1,11 @@
 {
-  "version": "3.7.5.4",
-  "updatedAt": "2026-11-11",
-  "installUrl": "https://scriptcat.org/scripts/code/5881/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
+  "version": "3.7.6.0",
+  "updatedAt": "2026-11-15",
+  "installUrl": "https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
   "notes": [
-    "🔁 恢复脚本管理器原生自动更新（@updateURL / @downloadURL），装一次就能自动跟进新版",
-    "📎 更新地址指向无空格文件名，管理器读取不再受 %20 影响",
-    "🛠 功能与 3.7.5.3 完全一致，本次仅元数据变更"
+    "🧹 界面精简：移除作业页里多余的操作区，面板恢复干净",
+    "🧩 多标签页单实例：同一浏览器只跑一份后台任务，避免重复执行",
+    "🔁 中断续跑：页面关闭或刷新后，未完成的流程会自动接续",
+    "🛠 其余功能与 3.7.5.4 一致"
   ]
 }
