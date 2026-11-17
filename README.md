@@ -55,6 +55,7 @@ Markdown 转 Word 由两个 CDN 库支撑，通过 `@require` 交由脚本管理
 
 | 项目 | 作者 | 原始许可证 |
 | ---- | ---- | ---- |
+| 小雅答答答 | zygame1314 | MIT License |
 | 小雅爬爬爬 | zygame1314 | MIT License |
 | 小雅做做做 | zygame1314 | MIT License |
 | 小雅自动刷 | Qy | Apache License 2.0 |
