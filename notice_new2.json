@@ -1,11 +1,12 @@
 {
-  "title": "🌙 小雅idle v1.1.3",
+  "title": "小雅idle与超星学习通课程资源助手",
   "version": "1.1.3",
   "updatedAt": "2026-11-12",
   "items": [
-    "🌿 把学习交给后台，静候花开 —— v1.1.3 已至，更稳、更轻",
-    "🍃 不必守着网页：独立小工具在后台按平台节奏上报进度，任务点自动标记，学习时长自然累积，最多六个账号同时运行",
-    "⬇️ 安装包：https://gitee.com/fieldlu/xiaoya-idle/releases/download/v1.1.3/xiaoya-idle-v1.1.3-win64.zip",
-    "📖 使用说明：https://gitee.com/fieldlu/xiaoya-idle"
+    "⬇️ 小雅idle安装包：https://gitee.com/fieldlu/xiaoya-idle/releases/download/v1.1.3/xiaoya-idle-v1.1.3-win64.zip",
+    "📖 使用说明：https://gitee.com/fieldlu/xiaoya-idle",
+    "————————————————",
+    "🎓 超星学习通课程资源助手 安装 / 更新:https://scriptcat.org/scripts/code/9152/超星学习通课程资源助手.user.js",
+    "📖 使用说明：https://scriptcat.org/zh-CN/script-show-page/9152"
   ]
 }
