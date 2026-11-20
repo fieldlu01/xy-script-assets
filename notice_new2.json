@@ -1,11 +1,12 @@
 {
-  "title": "小雅idle与超星学习通课程资源助手",
+  "title": "超星学习通课程资源助手与小雅idle",
   "version": "1.1.3",
   "updatedAt": "2026-11-12",
   "items": [
-    "1️⃣ 小雅idle安装包：https://gitee.com/fieldlu/xiaoya-idle/releases/download/v1.1.3/xiaoya-idle-v1.1.3-win64.zip",
-    "📖 使用说明：https://gitee.com/fieldlu/xiaoya-idle",
-    "2️⃣ 超星学习通课程资源助手:https://scriptcat.org/scripts/code/9152/超星学习通课程资源助手.user.js",
-    "📖 使用说明：https://scriptcat.org/zh-CN/script-show-page/9152"
+    "1️⃣ 超星学习通课程资源助手:https://scriptcat.org/scripts/code/9152/超星学习通课程资源助手.user.js",
+    "📖 使用说明：https://scriptcat.org/zh-CN/script-show-page/9152",
+    "2️⃣ 小雅idle安装包：https://gitee.com/fieldlu/xiaoya-idle/releases/download/v1.1.3/xiaoya-idle-v1.1.3-win64.zip",
+    "📖 使用说明：https://gitee.com/fieldlu/xiaoya-idle"
+   
   ]
 }
