@@ -27,24 +27,3 @@
 *.temp
 desktop.ini
 ~$*
-
-# 目录
-教材/
-班会/
-理论宣讲/
-智能仿生材料/
-李林880/
-虚拟/
-liaotian/
-ex-girlfriend/
-temp/
-.accelerate/
-专家意见_unpacked/
-虚拟机/
-论文_unpacked/
-
-# 临时/无关文件
-新建文本文档.txt
-学习时长模拟模块.js
-qbank_temp/
-武汉理工党校题库提取-0.1.user.js
