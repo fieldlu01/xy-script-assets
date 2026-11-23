@@ -1,9 +1,11 @@
 {
-    "title": "3.7.6.3已经发布，请一定要更新",
+    "title": "3.7.6.4 已发布，请一定要更新",
     "version": "Beta 0.0.0.99",
-    "updatedAt": "2026-11-16",
+    "updatedAt": "2026-11-23",
     "items": [
-        "📎 更新到 3.7.6.3（2026/11/18）：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js",
+        "📎 更新到 3.7.6.4（2026/11/23）：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js",
+        "🆕 下载面板重构（单元分组/四档筛选/打包 ZIP/导出清单/下载历史）+ 跨域凭据自动判定",
+        "⚠️ 升级后 API Key、面板尺寸等设置需在设置里重填一次，之后随浏览器保存",
         "3.7.6.1版本之前右上角检查更新安装不成功的，请点击👆这个链接进行更新"
     ]
 }
