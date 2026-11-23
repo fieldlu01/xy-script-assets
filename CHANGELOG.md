@@ -11,7 +11,8 @@
 
 ### 运行环境与通道
 
-- **@grant none 兼容层**：头部不再申请油猴特权，改为自备 GM_getValue / GM_setValue / GM_deleteValue / GM_listValues / GM_addStyle / GM_xmlhttpRequest / GM_notification / GM_info / unsafeWindow，数据落 `localStorage['xygm:*']`。
+- **原生 @grant 恢复**：头部重新声明 GM_addStyle / GM_setValue / GM_getValue / GM_deleteValue / GM_xmlhttpRequest / GM_notification / unsafeWindow 七项，请求由脚本管理器后台发出，不再受页面同源策略约束。内置兼容层保留为兜底（检测到原生 GM_* 时直接返回，不生效）。
+- **公告实时更新**：上一版 `@grant none` 下公告走页面 `fetch`，而 Gitee raw 不返回 `Access-Control-Allow-Origin`，远端请求必然失败、界面只剩旧缓存；恢复原生通道后公告恢复实时刷新。
 - **跨域凭据自动判定**：同源请求带 `credentials: include`，跨域改 `omit`，显式 anonymous 优先。修复 Gitee raw、Supabase、AI 网关这类只回 `Access-Control-Allow-Origin: *` 的服务在带凭据时被浏览器判 CORS 失败的连锁问题。
 - **媒体直链通道**：新增 8 秒连接看门狗，超时改走匿名重取；失败时自动匿名再试一次（HTTP 状态错误与用户主动中止不重试）。
 - **AI 请求匿名**：AI 答题请求统一走匿名通道，兼容只回 `ACAO:*` 的第三方网关。
@@ -21,7 +22,7 @@
 - **面板尺寸**：默认宽 440（原 360），首次打开给最小高度，双击拖拽柄复位并重设下限。
 - **隐藏资源与节点探测**：新增课程隐藏资源收集与节点探测（可选开关，探测上限 240 次）。
 - **公告栏**：折叠状态只在本标签页会话内记住，重开浏览器自动展开，避免漏看公告。
-- **升级提示**：兼容层把配置存到页面 localStorage，脚本管理器里旧版本的设置、面板尺寸、题库已上传标记读不到，升级后需重填一次（API Key、面板尺寸等），之后随浏览器持久保存。
+- **升级提示**：设置重新回到脚本管理器存储。用过上一版（`@grant none`）并重填过设置的同学，升级后请到设置里确认 API Key 等是否还在，不在就再填一次；面板尺寸同样回到默认值。
 
 ## 3.7.6.3 (2026-11-18)
 
