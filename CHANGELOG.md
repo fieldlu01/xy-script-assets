@@ -1,3 +1,16 @@
+## 3.7.6.5 (2026-11-23)
+
+### AI 全自动
+
+- **真卷页跳转**：任务探测 / 全自动原来只把页面开到 `resource` 页，而平台根本不在那里渲染试卷，于是每题干等 90 秒后记「题目加载超时」跳过。现在按 `node_id` 解析 `paper_id`（`queryResource/v3` 的 `resource.id`，兜底资源树节点的 `quote_id`）、`task_id`（`un_finish` 的 `task_id`）、`site_id`（`queryGroup`），直接打开平台真卷页 `/course_paper/mycourse/{gid}/{nodeId}/{taskId}/{paperId}?isNotPreview=false&site_id=...`；解析不到时仍回落 `resource` 页，讨论任务路径不变。
+- **补跳**：队列就地执行时若发现当前是 `resource` 页且正是该节点（旧队列残留 / 手动打开 / 上次解析失败），先跳真卷页再答题；每个节点只补一次，且不消耗重试次数。
+- **答完自动刷新**：`xyAiAutoAnswer` 的 `hudTick` / `aiSavedAny` 原本声明在 `try` 内，`finally` 却要引用，进入 `finally` 即抛 `ReferenceError: hudTick is not defined` —— 刷新、按钮复位、运行标志复位全都不执行，还会导致下次点按钮像没反应。声明提到 `try` 外后：手动单次答题保存成功 1.8 秒后刷新。
+- **刷新策略统一**：全自动整队跑完 1.8 秒后刷新；队列被中途停止（徽章「停止」/ 探测弹窗「停止当前场次」）1.2 秒后刷新；页面加载时的自动清理（未登录、心跳超时残留）不刷新。
+
+### 其他
+
+- 发布配套（README / 本变更日志 / `xy-script.latest.json` / 公告）同步到 3.7.6.5。
+
 ## 3.7.6.4 (2026-11-23)
 
 ### 下载面板重构
