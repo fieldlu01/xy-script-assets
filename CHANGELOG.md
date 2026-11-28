@@ -1,3 +1,32 @@
+## 3.7.6.6 (2026-11-28)
+
+### 主页入口
+
+- **顶栏 🏠**：控制台标题栏右侧新增主页图标（与 `📊` 课程概览同一排），点击在新标签打开作者主页 <http://fieldlu.top/>，`rel="noopener noreferrer"`，`title` 提示「脚本主页 · fieldlu.top」。
+- **不动既有布局**：沿用 `.xy-overview-icon` 的尺寸、hover 与 4px/6px 内距，只在按钮组里多一个 26px 左右的格子；`display:flex` 用行内样式写死，避免被 `.xy-overview-icon { display:none }` 的默认态吞掉（该默认态是给「未进课程时不显示概览」用的，主页入口需要常驻）。
+- **拖拽不误触**：拖拽判定原本就排除 `.xy-overview-icon`，新入口继承同一判定——点图标只跳转，不会把面板拽着走。
+- **零逻辑改动**：任务探测、AI 答题、全自动队列、下载面板、题库、公告等全部维持 3.7.6.5 行为。
+
+### 更新入口远程可配
+
+- **地址与行为交给清单**：「安装更新」「查看发布页」原来写死 `SCRIPT_UPDATE.downloadURL / projectURL`（清单里的 `downloadURL / changelogURL / projectURL` 只能覆盖地址、不能覆盖打开方式，且 `installUrl` 字段被完全忽略）。现在统一由 `xyResolveUpdateLinks()` 解析：`links.install.url` / `links.release.url` 优先，`openIn` 支持 `newTab`（默认）/ `sameTab`；旧字段 `installUrl / downloadURL / releasePageURL / changelogURL / projectURL / homepageURL` 依次回落，全缺才用脚本内置默认值。
+- **白名单**：新增 `xySafeURL()`，远程值只放行 `http/https` 绝对地址（拒绝 `javascript:`、相对路径、含引号尖括号、超长串），非法即回落默认，避免清单被改坏时按钮变成执行脚本或跳到错路径。
+- **清单落地**：新增 `xy_update_manifest` 缓存，成功拉到清单后只存 `version / notes / links` 等展示与跳转字段；启动时预热（`hydrateUpdateCache`），刷新页面后即使 6 小时自检还在节流、或当下断网，两个按钮也用的是远程配的地址而不是写死地址。
+- **缓存可见**：弹窗新增「上次检查：…」小字，避免把缓存清单当成刚查到的结果。
+- **beta 版也能用**：beta 通道仍跳过版本比对，但会读缓存里的链接配置，按钮不再只能用写死地址。
+- **点击兜底**：`xyOpenUpdateLink()` 统一处理——新标签被浏览器拦截时给出 toast 并改为当前页打开，不再「点了没反应」。
+
+### 按钮质感统一
+
+- **操作按钮 / 迷你按钮**：`.xy-action-btn` / `.xy-mini-btn` 换成玻璃渐变底（`rgba(51,65,85,.62) → rgba(30,41,59,.5)`）+ 1px 内高光 + 细描边；hover 描边转靛蓝 `rgba(129,140,248,.48)` 并带一层柔光，按下变内阴影压印。圆角维持 9px / 8px，尺寸与排布不变。
+- **分段控件**：轨道压深（内阴影），选中项改成「按下并点亮」的靛蓝渐变键 + ring；悬停未选中项给淡底。
+- **其它控件**：课程筛选段选中加 ring；顶部图标按钮 hover 加淡靛蓝光；统一补 `:focus-visible` 焦点环与禁用态。
+- **深浅两套主题**：浅色主题单独配一套（纸白渐变、淡描边、轻阴影），不会把深色渐变串过去；带内联背景的「一键调度 / 下载区」保持原有绿色调，只吃圆角与高光。
+
+### 其他
+
+- 发布配套（README / 本变更日志 / `xy-script.latest.json` / `notice_new.json` / 内置兜底公告）同步到 3.7.6.6。
+
 ## 3.7.6.5 (2026-11-23)
 
 ### AI 全自动
