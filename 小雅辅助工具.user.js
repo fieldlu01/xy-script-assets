@@ -21879,9 +21879,38 @@ function buildPlatformAnswer(q, raw) {
 
     function registerClient() {
         return getProfile().then(function (p) {
-            if (syncMode() !== 'supabase' || !cfg.sbUrl) return;
+            var mode = syncMode();
             try { if (p && p.uid) GM_setValue('xys_cur_uid', String(p.uid)); } catch (e) { }
-            var body = { p_client: clientId(), p_nick: p.name || '', p_org: p.org || '', p_uid: p.uid || '' };
+            var payload = {
+                client: clientId(),
+                nick: (p && p.name) || '',
+                org: (p && p.org) || '',
+                uid: (p && p.uid) || ''
+            };
+
+            // worker 模式：POST {cloudUrl}/register —— Worker 端直写 clients 表
+            // （Supabase 的 register_client RPC 已失效：只返回 id 不写库，实测 clients 行数不增）
+            if (mode === 'worker') {
+                var base = String(cfg.cloudUrl || '').replace(/\/+$/, '');
+                if (!base) return;
+                return gmRequest({
+                    method: 'POST',
+                    url: base + '/register',
+                    headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' },
+                    body: JSON.stringify(payload),
+                    timeout: 15000
+                }).then(function (res) {
+                    try {
+                        var d = JSON.parse(res.responseText || '{}');
+                        var canon = String((d && d.client) || '').trim();
+                        if (canon && canon.length >= 4) GM_setValue('xys_canon_client', canon);
+                    } catch (e) { }
+                }).catch(function () { });
+            }
+
+            // supabase 模式（legacy 直连）
+            if (mode !== 'supabase' || !cfg.sbUrl) return;
+            var body = { p_client: payload.client, p_nick: payload.nick, p_org: payload.org, p_uid: payload.uid };
             return gmRequest({
                 method: 'POST',
                 url: String(cfg.sbUrl).replace(/\/+$/, '') + '/rest/v1/rpc/register_client',
