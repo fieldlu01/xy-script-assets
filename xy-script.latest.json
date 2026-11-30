@@ -1,6 +1,6 @@
 {
-  "version": "3.7.6.6",
-  "updatedAt": "2026-11-29",
+  "version": "3.7.6.7",
+  "updatedAt": "2026-11-30",
   "installUrl": "https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
   "links": {
     "install": {
@@ -13,10 +13,8 @@
     }
   },
   "notes": [
-    "🏠 新增主页入口：面板顶栏主页图标（与 📊 概览同一排）一键打开作者主页 fieldlu.top；线描图标不依赖 emoji 字体",
-    "🔗 更新入口可远程改：「安装更新」「查看发布页」的地址与打开方式改由本清单的 links.install / links.release 控制（openIn 支持 newTab / sameTab），改清单即可换地址，不用重发脚本",
-    "🧩 旧字段仍认：installUrl / downloadURL / releasePageURL / changelogURL / projectURL 依次回落，全缺才用内置默认；远程值只放行 http/https，非法即回落",
-    "🎨 按钮质感统一：操作按钮与迷你按钮改成玻璃渐变底 + 内高光，hover 转靛蓝描边并带柔光，按下压印；分段控件轨道压深、选中项点亮；筛选段加 ring；深浅两套主题各自成立",
-    "🖱 拖拽不受影响：新入口沿用 .xy-overview-icon 的样式与「不触发拖拽」判定，点图标只跳转、不会把面板拖走"
+    "⚖️ 协议改为 AGPL-3.0：整体由 GPL-3.0 改为 AGPL-3.0-or-later，LICENSE / THIRD_PARTY_NOTICES / README 同步",
+    "☁️ 云题库端点迁到自定义域名 bank.fieldlu.top：原 workers.dev 域名在国内被 DNS 污染（解析到不可达 IP），改用挂在 fieldlu.top 上的 Worker，国内直连可用；旧端点 loadCfg 自动强迁",
+    "⚡ 读答案并行分块：200 题/批 × 4 并发，单块 25s 超时 + 失败不拖垮整体；上传与读取统一到 answers 表，端到端实测通过"
   ]
 }

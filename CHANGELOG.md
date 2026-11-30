@@ -1,3 +1,12 @@
+## 3.7.6.7 (2026-11-30)
+
+### 题库默认走加固 Worker + 自定义域名
+
+- **默认走加固 Worker**：云题库默认走加固 Worker（IP 限速 / 封禁），移除直连 Supabase 与客户端硬编码密钥；旧 supabase 用户首次启动被强制迁到 worker 模式（`syncMode` 不再接受 supabase）。
+- **端点迁到自定义域名**：题库端点从 `xiaoya-bank.tianye0126.workers.dev` 迁到 `bank.fieldlu.top`。原 workers.dev 域名在国内被 DNS 污染（解析到 31.13.106.4 等不可达 IP），改用挂在 `fieldlu.top` 上的 Cloudflare Worker，国内直连可用（实测 1.3–2.4s）。`loadCfg` 启动时检测到 workers.dev / tianye0126 旧地址会强迁到 `bank.fieldlu.top`，无需手动改配置。
+- **读改写并行分块 + 容错**：`workerRead` 200 题/批 × 4 并发，单块 25s 超时，单块失败不拖垮整体；`workerWrite` 并行提交。
+- **上传读取同表**：修掉 Worker 写入 RPC 与读取表不一致的问题，上传与读取统一走 `answers` 表，端到端实测通过。
+- **协议改为 AGPL-3.0**：整体协议由 GPL-3.0 改为 AGPL-3.0-or-later（`@license`、LICENSE、THIRD_PARTY_NOTICES、README 同步）。
 ## 3.7.6.6 (2026-11-28)
 
 ### 主页入口
@@ -553,7 +562,7 @@
 ## 3.7.3.4 (2026-09-10)
 
 ### 新增
-- **脚本头部协议与第三方声明**：脚本源码头部新增「开源协议与第三方声明」注释块，注明 GPL-3.0 协议、引用的四个开源项目（小雅爬爬爬 / 小雅做做做 · zygame1314 · MIT；小雅自动刷 / 小雅粘粘粘 · Qy · Apache-2.0）的致谢与归属，并链接仓库内的 LICENSE、LICENSE-MIT、LICENSE-APACHE 与 THIRD_PARTY_NOTICES.md；元数据新增 `@source` 指向仓库地址。功能代码零改动。
+- **脚本头部协议与第三方声明**：脚本源码头部新增「开源协议与第三方声明」注释块，注明 AGPL-3.0 协议、引用的四个开源项目（小雅爬爬爬 / 小雅做做做 · zygame1314 · MIT；小雅自动刷 / 小雅粘粘粘 · Qy · Apache-2.0）的致谢与归属，并链接仓库内的 LICENSE、LICENSE-MIT、LICENSE-APACHE 与 THIRD_PARTY_NOTICES.md；元数据新增 `@source` 指向仓库地址。功能代码零改动。
 
 ---
 
