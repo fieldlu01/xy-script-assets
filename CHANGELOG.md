@@ -1,3 +1,14 @@
+## 3.7.6.8 (2026-11-30)
+
+### 修复题库上传与昵称上传
+
+- **修复题库上传静默丢弃**：脚本所有上传路径发的是 `key` 字段（`uploads.push({ key: k, … })`），而加固 Worker 的 `handleWrite` 只读 `e.k`，取到 `undefined` → `''` → `KEY_RE` 不通过 → `clean.length === 0` → 返回 `{ok:true, accepted:0}`。表面成功、实际一条没入库。Worker 现兼容两种字段名（`const k = e.k != null ? e.k : e.key`），`supabaseWrite` 早已有 `key → k` 映射，至此两条通路一致。
+- **修复昵称上传从未生效**（两处断点）：
+  1. `registerClient()` 首行 `if (syncMode() !== 'supabase' || !cfg.sbUrl) return;`，而默认 `syncMode='worker'` → 昵称注册代码从未执行；
+  2. 即便走到 supabase 分支，`register_client` RPC 也已被替换成空壳——实测只返回 `coalesce(nullif(p_uid,''), p_client)`，从不 `INSERT`（anon / secret 两种 key 调完 `clients` 行数都不增），而直连 `POST /rest/v1/clients` 返回 201 正常，坏的是 RPC 本身。
+  - 修法：Worker 新增 `POST /register`，绕开坏 RPC，用 service_role 表级 REST 直写 `clients`，并自行做 canonical 归并（按 uid 取调用最多的 client）、`calls` 读-改-写维护、client 格式校验与限速；脚本 `registerClient()` 增加 worker 分支，POST `{cloudUrl}/register` 后把返回的 canonical 写回 `xys_canon_client`，supabase 分支保留作 legacy 兜底。
+- **回归**：上传（`accepted:1` + 读回一致）、拉取（真实题库 key 批量读回）、分块并发（200/批 × 4）、昵称注册（首次写入 / 同 uid 归并 / calls 递增 / 无 uid 独立成行 / 非法 client 400）全部实测通过，测试残留已清理，`answers` 与 `clients` 真实数据无损。
+
 ## 3.7.6.7 (2026-11-30)
 
 ### 题库默认走加固 Worker + 自定义域名
@@ -7,6 +18,7 @@
 - **读改写并行分块 + 容错**：`workerRead` 200 题/批 × 4 并发，单块 25s 超时，单块失败不拖垮整体；`workerWrite` 并行提交。
 - **上传读取同表**：修掉 Worker 写入 RPC 与读取表不一致的问题，上传与读取统一走 `answers` 表，端到端实测通过。
 - **协议改为 AGPL-3.0**：整体协议由 GPL-3.0 改为 AGPL-3.0-or-later（`@license`、LICENSE、THIRD_PARTY_NOTICES、README 同步）。
+
 ## 3.7.6.6 (2026-11-28)
 
 ### 主页入口

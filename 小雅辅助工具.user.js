@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name 小雅辅助工具（功能最全的小雅脚本）
 // @namespace https://gitee.com/fieldlu/xy-script-assets
-// @version 3.7.6.7
+// @version 3.7.6.8
 // @description 小雅平台交互增强脚本，集成多类快捷能力，适配平台各类常用操作场景。
 // @author Confidential
 // @license AGPL-3.0-or-later
@@ -83,7 +83,7 @@
         } catch (e) { return; }
 
         var PREFIX = 'xygm:';
-        var SCRIPT_VERSION = '3.7.6.6';
+        var SCRIPT_VERSION = '3.7.6.8';
 
         function gmRead(key) {
             try {
@@ -10522,9 +10522,9 @@
      * 只放安装入口和一句版本说明，避免兜底内容随版本迭代越堆越长、最后没人维护。
      */
     const EMBEDDED_NOTICE = {
-        "title": "✅ v3.7.6.6 已发布",
+        "title": "✅ v3.7.6.8 已发布",
         "items": [
-            "📎 安装 / 更新 v3.7.6.6：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js",
+            "📎 安装 / 更新 v3.7.6.8：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js",
             "🏠 顶栏新增主页入口（与 📊 概览同一排），一键打开作者主页 fieldlu.top。",
             "🔗 更新入口可远程配：「安装更新 / 查看发布页」的地址与打开方式由版本清单 links 字段控制。",
             "🎨 按钮统一成玻璃质感：内高光 + 靛蓝描边柔光 + 按下压印，深浅主题都适配。",

@@ -1,5 +1,5 @@
 {
-  "version": "3.7.6.7",
+  "version": "3.7.6.8",
   "updatedAt": "2026-11-30",
   "installUrl": "https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
   "links": {
@@ -13,6 +13,8 @@
     }
   },
   "notes": [
+    "🔧 修复题库上传静默丢弃：脚本发 `key`、Worker 只认 `k`，导致上传返回 accepted:0 却显示成功；Worker 现兼容两种字段名，上传与读回实测一致",
+    "👤 修复昵称上传从未生效：`registerClient()` 在 worker 模式下直接 return（仅 supabase 分支执行），且 Supabase `register_client` RPC 已成空壳只返回不写库；新增 Worker `POST /register` 用 service_role 直写 clients 表，并按 uid 归并 canonical、维护 calls",
     "⚖️ 协议改为 AGPL-3.0：整体由 GPL-3.0 改为 AGPL-3.0-or-later，LICENSE / THIRD_PARTY_NOTICES / README 同步",
     "☁️ 云题库端点迁到自定义域名 bank.fieldlu.top：原 workers.dev 域名在国内被 DNS 污染（解析到不可达 IP），改用挂在 fieldlu.top 上的 Worker，国内直连可用；旧端点 loadCfg 自动强迁",
     "⚡ 读答案并行分块：200 题/批 × 4 并发，单块 25s 超时 + 失败不拖垮整体；上传与读取统一到 answers 表，端到端实测通过"
