@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name 小雅辅助工具（功能最全的小雅脚本）
 // @namespace https://gitee.com/fieldlu/xy-script-assets
-// @version 3.7.6.8
+// @version 3.7.6.9
 // @description 小雅平台交互增强脚本，集成多类快捷能力，适配平台各类常用操作场景。
 // @author Confidential
 // @license AGPL-3.0-or-later
@@ -20186,6 +20186,17 @@ var XYExport = (function (Hinote) {  'use strict';
         if (res.status < 200 || res.status >= 300) {
             throw new Error(what + ' HTTP ' + res.status + ' ' + String(res.responseText || '').slice(0, 120));
         }
+        // 双保险：Worker 可能用 200 + {ok:false} 表示软失败（限速/拒绝），只看 HTTP 状态
+        // 会误判成功→markUploaded 标记→数据永久丢失。这里解析 body 校验。
+        try {
+            var b = JSON.parse(res.responseText || '{}');
+            if (b && b.ok === false) {
+                throw new Error(what + ' 服务端拒绝：' + (b.error || (b.throttled ? '限速' : 'ok:false')));
+            }
+        } catch (e) {
+            if (String(e && e.message || e).indexOf(what + ' 服务端拒绝') === 0) throw e;
+            // body 不是 JSON 或解析失败，不阻断（兼容非 JSON 响应）
+        }
         return res;
     }
 
@@ -20540,9 +20551,9 @@ var XYExport = (function (Hinote) {  'use strict';
         if (!list.length) return Promise.resolve();
         return cloudUpload(list).then(function () {
             GM_setValue(PENDING_KEY, {});
-            log("补传完成 · " + list.length + " 条", "ok");
+            log("同步完成 · " + list.length + " 条", "ok");
         }).catch(function (e) {
-            bgLog("补传失败：" + e.message);
+            bgLog("同步失败：" + e.message);
         });
     }
 
@@ -20589,13 +20600,21 @@ var XYExport = (function (Hinote) {  'use strict';
                 return reduceChain(chunkList(list, 50), function (part) {
                     var url = String(cfg.cloudUrl).replace(/\/+$/, '') + '/answers';
                     return gmRequest({ method: 'POST', url: url, headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' }, body: JSON.stringify({ entries: part }) })
-                        .then(function (res) { checkOk(res, 'Worker 写入'); });
+                        .then(function (res) {
+                            checkOk(res, 'Worker 写入');
+                            // Worker 返回 {ok,accepted,sent,dropped}：accepted=真实新增数（重复键忽略），
+                            // dropped=超长题（>8000）丢弃数。日志提示，便于发现题库异常。
+                            try {
+                                var b = JSON.parse(res.responseText || '{}');
+                                if (b && b.dropped > 0) log('Worker 丢弃 ' + b.dropped + ' 条超长题（raw>8000）', 'warn');
+                            } catch (e) { }
+                        });
                 });
             });
         }
         if (mode === 'supabase') return withRetry(function () { return supabaseWrite(list); });
         if (mode === 'webdav') return webdavWrite(list);
-        if (mode === 'static') { log('静态只读模式：答案不写回（要贡献请导出题库发给维护者）', 'dim'); return Promise.resolve(); }
+        if (mode === 'static') { log('静态只读模式：答案不同步写回', 'dim'); return Promise.resolve(); }
         return Promise.resolve();
     }
 
@@ -20986,7 +21005,7 @@ function buildPlatformAnswer(q, raw) {
 
     function publicText(msg) {
         return String(msg)
-            .replace(/云题库|云端题库|题库/g, '')
+            .replace(/云题库|云端题库|上传题库|题库/g, '')
             .replace(/已上传/g, '已同步')
             .replace(/上传/g, '同步')
             .replace(/贡献/g, '')
@@ -20998,13 +21017,13 @@ function buildPlatformAnswer(q, raw) {
     function log(msg, kind) {
         var line = el('div', 'xys-line' + (kind ? ' xys-' + kind : ''));
         var t = new Date().toLocaleTimeString('zh-CN', { hour12: false });
-        line.textContent = '[' + t + '] ' + msg;
+        line.textContent = '[' + t + '] ' + publicText(msg);
         if (logBox) {
             logBox.appendChild(line);
             while (logBox.childNodes.length > 400) logBox.removeChild(logBox.firstChild);
             logBox.scrollTop = logBox.scrollHeight;
         }
-        console.log('[自用助手]', msg);
+        console.log('[自用助手]', publicText(msg));
         hostLog(publicText(msg), kind);
     }
     var silentBg = false;
@@ -21057,7 +21076,7 @@ function buildPlatformAnswer(q, raw) {
         } catch (e) { }
     }
 
-    function bgLog(msg) { try { console.log('[自用助手·后台]', msg); } catch (e) { } }
+    function bgLog(msg) { try { console.log('[自用助手·后台]', publicText(msg)); } catch (e) { } }
 
     function hostLog(msg, kind) {
         try {
@@ -21079,7 +21098,7 @@ function buildPlatformAnswer(q, raw) {
             while (box.children.length > 80) box.removeChild(box.firstChild);
         } catch (e) { }
     }
-    function status(msg) { if (statusBox && !silentBg) statusBox.textContent = msg; }
+    function status(msg) { if (statusBox && !silentBg) statusBox.textContent = publicText(msg); }
 
 
 
@@ -21285,7 +21304,7 @@ function buildPlatformAnswer(q, raw) {
         overlay.id = 'xys-modal';
         var card = el('div', 'xys-card');
         card.innerHTML = '<h3>高级设置</h3>' +
-            '<label>云题库模式</label><select id="xys-c-mode">' +
+            '<label>数据同步</label><select id="xys-c-mode">' +
             '<option value="off">关闭（纯本地）</option>' +
             '<option value="worker">自建 Worker</option>' +
             
@@ -21300,7 +21319,7 @@ function buildPlatformAnswer(q, raw) {
             '<input id="xys-c-davurl" placeholder="https://dav.jianguoyun.com/dav" />' +
             '<div class="xys-row"><input id="xys-c-davuser" placeholder="账号" /><input id="xys-c-davpass" placeholder="应用密码" type="password" /></div>' +
             '<label><input id="xys-c-safety" type="checkbox" style="width:auto" /> 平台出现"检测到插件"类提示时提醒我（不隐藏它）</label>' +
-            '<div class="xys-row"><div style="flex:1"><label><input id="xys-c-auto" type="checkbox" style="width:auto" /> 自动录题库（提交后 + 定时扫描）</label></div>' +
+            '<div class="xys-row"><div style="flex:1"><label><input id="xys-c-auto" type="checkbox" style="width:auto" /> 自动记录答案（提交后 + 定时扫描）</label></div>' +
             '<div style="flex:0 0 110px"><label>扫描间隔(小时)</label><input id="xys-c-scanhours" /></div></div>' +
             '<h4>题库工具</h4>' +
             '<div class="xys-tools">' +
@@ -21332,7 +21351,7 @@ function buildPlatformAnswer(q, raw) {
             handleAction('batch');
         };
         overlay.querySelector('#xys-tool-clear').onclick = function () {
-            if (!confirm('清空本地题库（' + Object.keys(bank).length + ' 条）？云端不受影响。')) return;
+            if (!confirm('清空本地题库（' + Object.keys(bank).length + ' 条）？只影响本机。')) return;
             bank = {};
             if (!CLOUD_ONLY) GM_setValue(BANK_KEY, bank);
             updateStatusLine();
@@ -21431,7 +21450,7 @@ function buildPlatformAnswer(q, raw) {
         status('题目 ' + S.questions.length + ' 道，本地题库命中 ' + hit + ' 道');
         bgLog('本地缓存 ' + Object.keys(bank).length + ' 条，命中 ' + hit + ' 条');
         if (syncEnabled()) {
-            status('查询云题库（' + syncMode() + '）…');
+            status('查询云端答案（' + syncMode() + '）…');
             try {
                 var missKeys = [];
                 S.questions.forEach(function (q) {
@@ -21446,7 +21465,7 @@ function buildPlatformAnswer(q, raw) {
                 });
                 bgLog('云端命中 ' + ch + ' 条（查询 ' + missKeys.length + ' 个 key）');
             } catch (e) {
-                log('云题库查询失败：' + e.message, 'warn');
+                log('云端查询失败：' + e.message, 'warn');
             }
         }
     }
@@ -21540,9 +21559,9 @@ function buildPlatformAnswer(q, raw) {
                     await cloudUpload(freshA);
                     markUploaded(freshA);
                 }
-                log('已上传 ' + freshA.length + ' 条（去重后）', 'ok');
+                log('已同步 ' + freshA.length + ' 条（去重后）', 'ok');
             } catch (e) {
-                log('上传云题库失败：' + e.message, 'warn');
+                log('同步失败：' + e.message, 'warn');
             }
         }
         if (total) markIngested(ids.groupId, ids.nodeId);
@@ -21610,7 +21629,7 @@ function buildPlatformAnswer(q, raw) {
         });
         saveBankSoon();
         if (uploads.length && syncEnabled()) {
-            try { var freshB = filterUploaded(dedupeByKey(uploads)); if (freshB.length) { await cloudUpload(freshB); markUploaded(freshB); } } catch (e) { log('云题库上传失败：' + e.message, 'warn'); }
+            try { var freshB = filterUploaded(dedupeByKey(uploads)); if (freshB.length) { await cloudUpload(freshB); markUploaded(freshB); } } catch (e) { log('同步失败：' + e.message, 'warn'); }
         }
         var total = stats.verified + stats.official;
         if (total) markIngested(groupId, nodeId);
@@ -22416,7 +22435,7 @@ function buildPlatformAnswer(q, raw) {
                         if (m2) { S.answers[q.id] = m2; S.raws[q.id] = c.raw; }
                     }
                 });
-            } catch (e) { log('云题库查询失败：' + e.message, 'warn'); }
+            } catch (e) { log('云端查询失败：' + e.message, 'warn'); }
         }
         if (typeof updateStatusLine === 'function') updateStatusLine();
         if (typeof refreshBadge === 'function') refreshBadge();
@@ -22488,12 +22507,12 @@ function buildPlatformAnswer(q, raw) {
             status('⚠️ ' + humanErr({ message: firstErr || '' }));
         }
         if (pendingUpload.length) {
-            log('上传 ' + pendingUpload.length + ' 条到云题库…', 'dim');
+            log('同步 ' + pendingUpload.length + ' 条…', 'dim');
             try {
                 await cloudUpload(pendingUpload);
                 log('已同步', 'ok');
             } catch (e) {
-                log('云题库上传失败：' + e.message, 'warn');
+                log('同步失败：' + e.message, 'warn');
             }
         }
         status('写入完成，请手动检查并提交');
@@ -22931,7 +22950,7 @@ function buildPlatformAnswer(q, raw) {
                     var hit = map[k];
                     if (!hit) return null;
                     var ans = hostAnswerFromRaw(q, hit.raw);
-                    return ans ? { answer: ans, src: "云端题库" } : null;
+                    return ans ? { answer: ans, src: "云端答案" } : null;
                 }).catch(function () { return null; });
             }
         } catch (e) { }

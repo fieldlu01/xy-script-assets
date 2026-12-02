@@ -1,13 +1,23 @@
+## 3.7.6.9 (2026-12-02)
+
+### 修复三处同步静默失败 + 限速层迁 D1
+
+- **写限速响应 200 → 429**：`handleWrite` / `handleRegister` 在触发限速时原本返回 `json({ok:false, throttled:true}, 200)`。脚本侧 `checkOk()` 只校验 HTTP 状态码（200–299 即通过），于是把「被限速」当成「写入成功」，随后 `markUploaded(freshB)` 把这批条目标记为已同步——**该批数据永久不再重试**。校园 NAT / 多标签页共享出口 IP 时，`WRITES_PER_MIN_PER_IP = 30` 极易触发。现改为 429，`checkOk` 抛错 → `cloudUpload` 捕获 → `queuePending` 入补传队列 → 下次 `flushPending` 重试。
+- **`accepted` 改返回真实新增行数**：原先 `Prefer: resolution=ignore-duplicates, return=minimal` 下唯一约束 `answers_k_unique(k)` 命中的重复键被静默忽略，但返回体仍是 `accepted: clean.length`（含重复）。现改用 `return=representation` + `select=k`，返回实际插入的行，`accepted` 即真实新增数；同时回传 `sent`（清洗后条数）与 `dropped`（超长丢弃数），三个数字可交叉核对。
+- **单条 `raw` 上限 2000 → 8000 并计数**：主观题长答案（论述/简答）超过 2000 字符会被 `continue` 静默丢弃，脚本端完全无感知。上限提到 8000（Supabase jsonb 行体安全区间），超长条目计入 `dropped` 并在响应里返回；脚本侧收到 `dropped > 0` 时 `log('Worker 丢弃 N 条超长题（raw>8000）', 'warn')`。
+- **限速层从 Workers KV 迁到 D1**：KV 免费额度仅 **1000 次写入/天**，而原实现对每个读写请求做 2 次 KV `put`（分钟计数 + 日计数），**约 450 次请求就把日额度打到 90%**，随后 `429` 全站挂掉。现改用 D1（免费档 10 万写入/天）：`rl` 表 + `ban` 表，`incrTtl` 用 `INSERT … ON CONFLICT DO UPDATE … RETURNING n` 原子自增，另加约 1% 请求触发的异步过期行清理；`env.DB` 缺失时自动降级为不限速（放行）。KV 绑定与 namespace `9ce66e7c…` 已彻底移除。
+- **回归**：① 正常同步 → `{ok:true, accepted:1, sent:1, dropped:0}` 且读回一致；② 重复键 → `accepted:0`（不再虚报）；③ `raw` 9000 字符 → `dropped:1` 且未入库；④ 混合批（1 新 + 1 超长 + 1 重复）→ `accepted:1, sent:2, dropped:1`；⑤ `/health` 200；⑥ `answers` 66,898 条 / `clients` 168 行真实数据无损，测试残留已清。
+
 ## 3.7.6.8 (2026-11-30)
 
-### 修复题库上传与昵称上传
+### 修复云端同步与昵称同步
 
-- **修复题库上传静默丢弃**：脚本所有上传路径发的是 `key` 字段（`uploads.push({ key: k, … })`），而加固 Worker 的 `handleWrite` 只读 `e.k`，取到 `undefined` → `''` → `KEY_RE` 不通过 → `clean.length === 0` → 返回 `{ok:true, accepted:0}`。表面成功、实际一条没入库。Worker 现兼容两种字段名（`const k = e.k != null ? e.k : e.key`），`supabaseWrite` 早已有 `key → k` 映射，至此两条通路一致。
-- **修复昵称上传从未生效**（两处断点）：
+- **修复云端同步静默失败**：脚本所有同步路径发的是 `key` 字段（`uploads.push({ key: k, … })`），而加固 Worker 的 `handleWrite` 只读 `e.k`，取到 `undefined` → `''` → `KEY_RE` 不通过 → `clean.length === 0` → 返回 `{ok:true, accepted:0}`。表面成功、实际一条没入库。Worker 现兼容两种字段名（`const k = e.k != null ? e.k : e.key`），`supabaseWrite` 早已有 `key → k` 映射，至此两条通路一致。
+- **修复昵称同步从未生效**（两处断点）：
   1. `registerClient()` 首行 `if (syncMode() !== 'supabase' || !cfg.sbUrl) return;`，而默认 `syncMode='worker'` → 昵称注册代码从未执行；
   2. 即便走到 supabase 分支，`register_client` RPC 也已被替换成空壳——实测只返回 `coalesce(nullif(p_uid,''), p_client)`，从不 `INSERT`（anon / secret 两种 key 调完 `clients` 行数都不增），而直连 `POST /rest/v1/clients` 返回 201 正常，坏的是 RPC 本身。
   - 修法：Worker 新增 `POST /register`，绕开坏 RPC，用 service_role 表级 REST 直写 `clients`，并自行做 canonical 归并（按 uid 取调用最多的 client）、`calls` 读-改-写维护、client 格式校验与限速；脚本 `registerClient()` 增加 worker 分支，POST `{cloudUrl}/register` 后把返回的 canonical 写回 `xys_canon_client`，supabase 分支保留作 legacy 兜底。
-- **回归**：上传（`accepted:1` + 读回一致）、拉取（真实题库 key 批量读回）、分块并发（200/批 × 4）、昵称注册（首次写入 / 同 uid 归并 / calls 递增 / 无 uid 独立成行 / 非法 client 400）全部实测通过，测试残留已清理，`answers` 与 `clients` 真实数据无损。
+- **回归**：同步（`accepted:1` + 读回一致）、拉取（真实题库 key 批量读回）、分块并发（200/批 × 4）、昵称注册（首次写入 / 同 uid 归并 / calls 递增 / 无 uid 独立成行 / 非法 client 400）全部实测通过，测试残留已清理，`answers` 与 `clients` 真实数据无损。
 
 ## 3.7.6.7 (2026-11-30)
 
@@ -16,7 +26,7 @@
 - **默认走加固 Worker**：云题库默认走加固 Worker（IP 限速 / 封禁），移除直连 Supabase 与客户端硬编码密钥；旧 supabase 用户首次启动被强制迁到 worker 模式（`syncMode` 不再接受 supabase）。
 - **端点迁到自定义域名**：题库端点从 `xiaoya-bank.tianye0126.workers.dev` 迁到 `bank.fieldlu.top`。原 workers.dev 域名在国内被 DNS 污染（解析到 31.13.106.4 等不可达 IP），改用挂在 `fieldlu.top` 上的 Cloudflare Worker，国内直连可用（实测 1.3–2.4s）。`loadCfg` 启动时检测到 workers.dev / tianye0126 旧地址会强迁到 `bank.fieldlu.top`，无需手动改配置。
 - **读改写并行分块 + 容错**：`workerRead` 200 题/批 × 4 并发，单块 25s 超时，单块失败不拖垮整体；`workerWrite` 并行提交。
-- **上传读取同表**：修掉 Worker 写入 RPC 与读取表不一致的问题，上传与读取统一走 `answers` 表，端到端实测通过。
+- **同步读取同表**：修掉 Worker 写入 RPC 与读取表不一致的问题，同步与读取统一走 `answers` 表，端到端实测通过。
 - **协议改为 AGPL-3.0**：整体协议由 GPL-3.0 改为 AGPL-3.0-or-later（`@license`、LICENSE、THIRD_PARTY_NOTICES、README 同步）。
 
 ## 3.7.6.6 (2026-11-28)

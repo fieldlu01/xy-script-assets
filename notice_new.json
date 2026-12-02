@@ -1,10 +1,10 @@
 {
-    "title": "3.7.6.8 已发布",
+    "title": "3.7.6.9 已发布",
     "version": "Beta 0.0.0.99",
-    "updatedAt": "2026-11-30",
+    "updatedAt": "2026-12-02",
     "items": [
-        "📎 更新到 3.7.6.8（2026/11/30）：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js",
-        "🔧 修复题库上传静默丢弃（脚本发 key、Worker 只认 k → accepted:0）；👤 修复昵称上传从未生效（worker 模式跳过 + RPC 空壳），新增 Worker /register 直写并归并 canonical",
-        "⚖️ 协议改为 AGPL-3.0；☁️ 云题库端点迁到 bank.fieldlu.top（原 workers.dev 国内 DNS 污染不可达），读答案并行分块、上传读取同表，端到端实测通过"
+        "📎 更新到 3.7.6.9（2026/12/02）：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js",
+        "🛡️ 修复云端同步三处静默失败：限速改 429（原被误判成功、标记后不再重试）；同步结果回报真实新增条数；单条答案上限提升至 8000，超长条目回报计数",
+        "⚙️ 限速层从 Workers KV 迁到 D1（KV 免费写入 1000/天，约 450 次请求即耗尽并导致 429 全挂），KV 绑定与 namespace 已彻底移除；实测上传/读回/注册全通"
     ]
 }
