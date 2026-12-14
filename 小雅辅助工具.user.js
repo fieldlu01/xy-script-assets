@@ -10522,13 +10522,19 @@
      * 只放安装入口和一句版本说明，避免兜底内容随版本迭代越堆越长、最后没人维护。
      */
     const EMBEDDED_NOTICE = {
-        "title": "✅ v3.7.6.8 已发布",
+        "title": "3.7.6.10 · 界面焕新",
         "items": [
-            "📎 安装 / 更新 v3.7.6.8：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js",
-            "🏠 顶栏新增主页入口（与 📊 概览同一排），一键打开作者主页 fieldlu.top。",
-            "🔗 更新入口可远程配：「安装更新 / 查看发布页」的地址与打开方式由版本清单 links 字段控制。",
-            "🎨 按钮统一成玻璃质感：内高光 + 靛蓝描边柔光 + 按下压印，深浅主题都适配。",
-            "⚠️ 若更新后面板里看不到公告，请在脚本管理器里删除重装一次。"
+            "课程总览、学习计时、下载和作业面板换了新样式，深浅主题都已适配。",
+            "已安装早期 3.7.6.10 的用户，请手动覆盖安装以获取新版界面。",
+            "安装脚本：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js"
+        ]
+    };
+    const EMBEDDED_COMMUNITY = {
+        "title": "反馈与支持",
+        "items": [
+            "遇到问题或想提建议？点击顶部「反馈」，附上页面名称和问题描述。",
+            "题库免费开放，受存储服务每日额度限制。想支持维护，可点击「打赏作者」前往爱发电。",
+            "作者主页：https://fieldlu.top/"
         ]
     };
     /** 一键互动组合拳：串行执行 autoLikeAction + autoReplyAction（点赞完再回
@@ -10591,7 +10597,7 @@
      */
     const NOTICE_BOARDS = [
         { domPrefix: 'xy-bc',  cacheKey: 'xy_notice_cache',  file: 'notice_new.json',  fallback: EMBEDDED_NOTICE },
-        { domPrefix: 'xy-bc2', cacheKey: 'xy_notice_cache2', file: 'notice_new2.json', fallback: { title: '📡 青鸟探看', items: ['暂无内容'] } }
+        { domPrefix: 'xy-bc2', cacheKey: 'xy_notice_cache2', file: 'notice_new2.json', fallback: EMBEDDED_COMMUNITY }
     ];
     /**
      * 单板块三级管线：1) GM 缓存命中立即渲染（hasCache=true）；2) 无缓存用
@@ -17708,6 +17714,136 @@ var XYExport = (function (Hinote) {  'use strict';
                     outline: 2px solid var(--xy-accent);
                     outline-offset: 1px;
                 }
+
+                /* 工作区：靛蓝用于操作，薄荷绿用于进度，状态色由业务控件保留。 */
+                #xy-super-console {
+                    --xy-paper: #172239;
+                    --xy-well: #0e172b;
+                    --xy-line: #a6bcff24;
+                    --xy-ink: #bac7ff;
+                    --xy-depth: 0 5px 16px #03091b24;
+                    --xy-text-muted: #96a6c1;
+                    --xy-brand: linear-gradient(115deg,#4845ce,#6844c9);
+                    border-radius: 20px !important;
+                    font-variant-numeric: tabular-nums;
+                }
+                #xy-super-console.xy-theme-light {
+                    --xy-paper: #fff;
+                    --xy-well: #f2f5fc;
+                    --xy-line: #dae1f1;
+                    --xy-ink: #4338b4;
+                    --xy-depth: 0 4px 12px #2435700a;
+                    --xy-text-muted: #596986;
+                }
+                #xy-super-console #xy-main-body {
+                    background: radial-gradient(100% 360px at 10% 0%,#7574ff11,transparent),var(--xy-well);
+                    scrollbar-width: thin;
+                    scrollbar-color: #818cf87a transparent;
+                }
+                #xy-super-console :is(.xy-panel,.xy-course-dashboard-course,.xy-overview-panel,.xy-overview-metric,.xy-course-dashboard-metric) {
+                    border-radius: 14px;
+                    box-shadow: var(--xy-depth);
+                }
+                #xy-super-console :is(.xy-course-dashboard-course,.xy-overview-panel,.xy-panel:not(.xy-stat-box)) {
+                    background-color: var(--xy-paper);
+                    border-color: var(--xy-line);
+                }
+                #xy-super-console :is(#xy-bc-toggle,#xy-bc2-toggle,.xy-section-hdr,.xy-overview-panel-title,.xy-course-dashboard-head strong) {
+                    color: var(--xy-ink) !important;
+                    font-size: 13px !important;
+                    letter-spacing: .035em;
+                    font-weight: 700;
+                }
+                #xy-super-console :is(#xy-bc-toggle,#xy-bc2-toggle) {
+                    background: linear-gradient(105deg,#8084ff20,transparent) !important;
+                }
+                #xy-super-console #xy-bc2-toggle { background: linear-gradient(105deg,#14b8a61c,transparent) !important; }
+                #xy-super-console :is(#xy-bc-content,#xy-bc2-content) {
+                    background: var(--xy-paper) !important;
+                    scrollbar-width: thin;
+                }
+                #xy-super-console :is(#xy-bc-content,#xy-bc2-content) li::marker { color: var(--xy-accent); }
+                #xy-super-console :is(#xy-bc-content,#xy-bc2-content) li:last-child { margin-bottom: 0 !important; }
+                #xy-super-console :is(.xy-section-hdr,#xy-bc-toggle,#xy-bc2-toggle) > span:first-child::before {
+                    content: ""; display:inline-block; width:4px; height:12px; margin-right:8px;
+                    vertical-align:-1px; border-radius:4px; background:linear-gradient(#818cf8,#5b48da);
+                }
+                #xy-super-console :is(.xy-course-dashboard-metric,.xy-overview-metric) {
+                    background: linear-gradient(125deg,#787bff18,transparent 80%),var(--xy-paper);
+                    border-color: var(--xy-line);
+                }
+                #xy-super-console :is(.xy-course-dashboard-metric,.xy-overview-metric):nth-child(2n) {
+                    background-image: linear-gradient(125deg,#2dd4bf18,transparent 80%);
+                }
+                #xy-super-console .xy-course-dashboard-metric strong { font-size:17px; letter-spacing:-.02em; }
+                #xy-super-console .xy-course-dashboard-metric span { font-size:11px; }
+                #xy-super-console :is(.xy-course-dashboard-progress span,.xy-overview-progress-fill) {
+                    background: linear-gradient(90deg,#0d9488,#34d399);
+                }
+                #xy-super-console :is(.xy-course-dashboard-course,.xy-overview-task,.xy-dl-row):hover {
+                    box-shadow: inset 0 0 0 1px #818cf873;
+                }
+                #xy-super-console .xy-dl-row { border-radius:9px; padding-block:7px; }
+                #xy-super-console .xy-dl-row.is-sel { box-shadow:inset 3px 0 var(--xy-accent); }
+                #xy-super-console :is(.xy-dl-menu,#xy-dl-progress-wrap,#xy-target-list,#xy-hw-result,#xy-activity-log) {
+                    border-radius:12px !important;
+                    border-color:var(--xy-line) !important;
+                }
+                #xy-super-console :is(.xy-action-btn,.xy-mini-btn,.xy-mode-btn,.xy-dl-icon,.xy-dl-progress-action) {
+                    border-radius:10px !important;
+                    font-family:inherit;
+                    letter-spacing:.015em;
+                    transition:box-shadow .16s, border-color .16s, filter .16s;
+                }
+                #xy-super-console :is(.xy-action-btn,.xy-mini-btn,.xy-mode-btn):enabled:hover {
+                    box-shadow:0 3px 10px #4338ca20, inset 0 0 0 1px #818cf855;
+                    filter:saturate(1.2);
+                }
+                #xy-super-console .xy-mode-btn { padding-inline:3px; font-size:12px; letter-spacing:normal; }
+                #xy-super-console :is(.xy-mode-btn.active,.xy-course-dashboard-filter.is-active) {
+                    background:var(--xy-brand) !important; color:white !important;
+                    box-shadow:0 3px 10px #4f46e537; border-color:transparent !important;
+                }
+                #xy-super-console :is(.xy-input-box,input[type="text"],input[type="search"],textarea,#xy-dl-search,#xy-name-search) {
+                    background:var(--xy-well) !important; color:var(--xy-text) !important;
+                    border:1px solid var(--xy-line) !important; border-radius:10px !important;
+                    box-sizing:border-box; min-width:0;
+                }
+                #xy-super-console :is(input,textarea,select,button,a):focus-visible {
+                    outline:2px solid var(--xy-accent) !important; outline-offset:1px;
+                }
+                #xy-super-console :is(#xy-engine-video,#xy-engine-doc,#xy-status-banner,#xy-sch-card,#xy-disc-status,#xy-hw-status) {
+                    border-radius:12px !important;
+                    box-shadow:var(--xy-depth);
+                }
+                #xy-super-console .xy-panel.xy-stat-box {
+                    background:
+                        radial-gradient(circle at 94% 130%,transparent 70px,#ffffff14 71px 72px,transparent 73px 84px,#ffffff12 85px 86px,transparent 87px),
+                        radial-gradient(ellipse at 0 100%,#0e948a80,transparent 60%),
+                        linear-gradient(115deg,#142346,#34318b) !important;
+                    border:1px solid #818cf84d;
+                    box-shadow:0 6px 16px #26226e24;
+                }
+                #xy-super-console .xy-stat-box > div > div > div:first-child { color:#d9e4ff !important; letter-spacing:.16em !important; }
+                #xy-super-console #xy-real-time { color:#a7f3e1 !important; font-size:30px !important; letter-spacing:.04em; }
+                #xy-super-console #xy-sys-ctrl { background:var(--xy-paper) !important; border-style:solid !important; }
+                #xy-super-console #xy-activity-log { font-variant-numeric:tabular-nums; scrollbar-width:thin; }
+                #xy-super-console .xy-tool-glyph { width:16px; height:16px; margin-right:6px; vertical-align:-3px; pointer-events:none; }
+                :is(#xy-dl-history-modal,#xy-dl-preview-modal,#xy-dashboard-overlay,#xy-schedule-overlay,.xy-ai-mask) {
+                    backdrop-filter:blur(9px) saturate(.85) !important;
+                }
+                #xy-update-box, #xy-dl-history-modal > div:first-child, #xy-dl-preview-card, .xy-ai-mask .xy-ai-box {
+                    border-radius:18px !important;
+                    box-shadow:0 24px 72px #070f3345,0 0 0 1px #879bf326 !important;
+                }
+                .xy-ai-mask .xy-ai-head, #xy-dl-history-modal > div:first-child > div:first-child {
+                    background:linear-gradient(115deg,#818cf828,#2dd4bf0c);
+                }
+                .xy-ai-mask .xy-ai-ico { background:linear-gradient(125deg,#4f46e5,#7041c5); color:white; border-radius:11px; }
+                #xy-toast-box .xy-toast { border-radius:14px; box-shadow:0 10px 30px #101b4030; }
+                @media (prefers-reduced-motion:reduce) {
+                    #xy-super-console :is(button,.xy-seg-item,.xy-dl-row), #xy-launcher-ball { transition:none !important; }
+                }
             </style>
             
             <div id="xy-drag-handle" style="padding: 14px 18px 12px 18px; background: rgba(15,23,42,0.5); border-bottom: 1px solid var(--xy-border); cursor: grab; display: flex; flex-direction: column; gap: 10px; user-select: none;">
@@ -17727,9 +17863,7 @@ var XYExport = (function (Hinote) {  'use strict';
                     <div id="xy-seg-zone" class="xy-seg-item active" title="当前区域">小雅引擎</div>
                     <div id="xy-seg-feedback" class="xy-seg-item" title="反馈问题或建议">反馈</div>
                     <div id="xy-seg-update" class="xy-seg-item" title="检查脚本更新">↻ 检查更新<span class="xy-seg-dot"></span></div>
-                    <a id="xy-support" class="xy-seg-item" href="https://ifdian.net/order/create?user_id=6b228f64179c11f197c25254001e7c00&amp;remark=&amp;affiliate_code=" target="_blank" rel="noopener noreferrer" title="在爱发电打赏作者（新窗口打开）">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21 3.5 12.6C-2 6.8 5.6-.9 11 4.5l1 1 1-1c5.4-5.4 13 2.3 7.5 8.1Z"/></svg>打赏作者
-                    </a>
+                    <a id="xy-support" class="xy-seg-item" href="https://ifdian.net/order/create?user_id=6b228f64179c11f197c25254001e7c00&amp;remark=&amp;affiliate_code=" target="_blank" rel="noopener noreferrer" title="在爱发电打赏作者（新窗口打开）">打赏作者</a>
                 </div>
             </div>
 
@@ -17843,12 +17977,12 @@ var XYExport = (function (Hinote) {  'use strict';
                         </div>
                         <div id="xy-body-actions">
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
-                                <button class="xy-action-btn" id="xy-btn-dashboard" style="background:${T('rgba(99,102,241,0.2)','#eef2ff')}; border-color:${T('rgba(129,140,248,0.3)','#c7d2fe')};">任务总览</button>
-                                <button class="xy-action-btn" id="xy-btn-schedule" style="background:${T('rgba(251,191,36,0.12)','#fffbeb')}; border-color:${T('rgba(251,191,36,0.25)','#fde68a')}; color:${T('#fcd34d','#92400e')};">调度</button>
+                                <button class="xy-action-btn" id="xy-btn-dashboard" style="background:${T('rgba(99,102,241,0.2)','#eef2ff')}; border-color:${T('rgba(129,140,248,0.3)','#c7d2fe')};"><svg class="xy-tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg>任务总览</button>
+                                <button class="xy-action-btn" id="xy-btn-schedule" style="background:${T('rgba(251,191,36,0.12)','#fffbeb')}; border-color:${T('rgba(251,191,36,0.25)','#fde68a')}; color:${T('#fcd34d','#92400e')};"><svg class="xy-tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l4 2"/></svg>调度</button>
                             </div>
                             <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
-                                <button class="xy-action-btn" id="xy-btn-download-zone" style="background:${T('rgba(52,211,153,0.1)','#ecfdf5')}; border-color:${T('rgba(52,211,153,0.2)','#a7f3d0')}; color:${T('#6ee7b7','#059669')};">下载</button>
-                                <button class="xy-action-btn" id="xy-btn-quick-kill" style="background:${T('rgba(239,68,68,0.12)','#fef2f2')}; border-color:${T('rgba(239,68,68,0.25)','#fecaca')}; color:${T('#f87171','#dc2626')}; font-weight:700;">快速确认</button>
+                                <button class="xy-action-btn" id="xy-btn-download-zone" style="background:${T('rgba(52,211,153,0.1)','#ecfdf5')}; border-color:${T('rgba(52,211,153,0.2)','#a7f3d0')}; color:${T('#6ee7b7','#059669')};"><svg class="xy-tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>下载</button>
+                                <button class="xy-action-btn" id="xy-btn-quick-kill" style="background:${T('rgba(239,68,68,0.12)','#fef2f2')}; border-color:${T('rgba(239,68,68,0.25)','#fecaca')}; color:${T('#f87171','#dc2626')}; font-weight:700;"><svg class="xy-tool-glyph" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12l5 5L20 6"/></svg>快速确认</button>
                             </div>
                         </div>
                     </div>
@@ -18927,7 +19061,7 @@ var XYExport = (function (Hinote) {  'use strict';
             position: fixed; left: ${Math.round(ballPos.x)}px; top: ${Math.round(ballPos.y)}px;
             width: ${BALL_SIZE}px; height: ${BALL_SIZE}px; border-radius: 50%;
             display: flex; align-items: center; justify-content: center;
-            background: radial-gradient(116% 116% at 30% 15%, #6E6AF0 0%, #443ABE 44%, #1E1656 100%);
+            background: radial-gradient(circle at 15% 0%, #5eead4, transparent 48%), linear-gradient(140deg,#5753eb,#4220a2);
             box-shadow: 0 12px 28px rgba(30,22,90,.52), 0 2px 4px rgba(0,0,0,.22), 0 0 0 1px rgba(255,255,255,.06);
             cursor: grab; user-select: none; -webkit-user-select: none; overflow: hidden;
             z-index: 2147483646; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif;
@@ -21212,7 +21346,13 @@ function buildPlatformAnswer(q, raw) {
             '.xys-card button{padding:8px 14px;border-radius:8px;border:1px solid #cbd5e1;background:#f8fafc;cursor:pointer;font-size:13px}',
             '.xys-card button.xys-primary{background:#10b981;color:#fff;border-color:#10b981}',
             '.xys-tools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:6px}',
-            '.xys-tools button{font-size:12.5px;padding:8px 6px}'
+            '.xys-tools button{font-size:12.5px;padding:8px 6px}',
+            '#xys-panel{max-width:calc(100vw - 36px);border-radius:19px;box-shadow:0 18px 48px #1e275d30;border-color:#dfe3fa}',
+            '#xys-panel .xys-head{background:linear-gradient(110deg,#e8eaff,#f4faff);color:#312e81;margin-bottom:12px}',
+            '#xys-panel .xys-head small,#xys-close{color:#526286}',
+            '#xys-panel .xys-big button:hover{background:#eef2ff;border-color:#a5b4fc}',
+            '#xys-launch,#xys-panel .xys-ico:not(.gray),#xys-modal .xys-primary{background:linear-gradient(125deg,#4845ce,#6844c9);color:white;border-color:transparent}',
+            '#xys-modal{backdrop-filter:blur(8px)}'
         ].join('');
         var st = document.createElement('style');
         st.textContent = css;

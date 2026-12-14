@@ -1,11 +1,11 @@
 {
   "board": "xy-bc",
   "cacheKey": "xy_notice_cache",
-  "title": "3.7.6.9 已发布",
-  "updatedAt": "2026-12-02",
+  "title": "3.7.6.10 · 界面焕新",
+  "updatedAt": "2026-12-14",
   "items": [
-    "📎 更新到 3.7.6.9（2026/12/02）：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js",
-    "🔧 有什么想要作者更新的功能吗？欢迎点击上面“反馈”留言",
-    "⚠️ 本题库面向同学免费开放，依托免费存储资源存在每日访问限额，敬请谅解；若您愿意支持项目，可前往作者主页助力，如需协助升级存储也可留言告知。"
+    "课程总览、学习计时、下载和作业面板换了新样式，深浅主题都已适配。",
+    "已安装早期 3.7.6.10 的用户，请手动覆盖安装以获取新版界面。",
+    "安装脚本：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js"
   ]
 }
