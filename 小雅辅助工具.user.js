@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name 小雅辅助工具（功能最全的小雅脚本）
 // @namespace https://gitee.com/fieldlu/xy-script-assets
-// @version 3.7.6.9
+// @version 3.7.6.10
 // @description 小雅平台交互增强脚本，集成多类快捷能力，适配平台各类常用操作场景。
 // @author Confidential
 // @license AGPL-3.0-or-later
@@ -17661,6 +17661,53 @@ var XYExport = (function (Hinote) {  'use strict';
                     background: #eef2f7; color: #0f172a;
                     box-shadow: inset 0 1px 0 #fff, 0 0 0 1px rgba(79, 70, 229, .16);
                 }
+                /* 主面板与工具栏，保持原有折叠及拖动布局 */
+                #xy-super-console #xy-drag-handle {
+                    background: radial-gradient(85% 140% at 0 0, #4338ca45, transparent), #111a30 !important;
+                    box-shadow: inset 0 1px #ffffff12;
+                }
+                #xy-super-console.xy-theme-light #xy-drag-handle {
+                    background: linear-gradient(115deg, #e8eaff, #f8faff 62%, #fff1f5) !important;
+                }
+                #xy-super-console #xy-main-body {
+                    background: linear-gradient(160deg, #6366f10d, transparent 260px);
+                    gap: 10px !important;
+                }
+                #xy-super-console #xy-main-body > .xy-panel {
+                    margin-bottom: 0;
+                    border-radius: 14px;
+                    box-shadow: inset 0 1px #ffffff0d, 0 4px 12px #02061714;
+                }
+                #xy-super-console #xy-handle-row2 .xy-seg-item {
+                    flex: 1 0 auto;
+                    line-height: 16px;
+                }
+                #xy-super-console #xy-seg-zone {
+                    flex: 1.5 1 auto;
+                    overflow: hidden;
+                    background: linear-gradient(115deg, #4f46e5, #6552cd);
+                    color: white;
+                    box-shadow: 0 2px 5px #4338ca30;
+                }
+                #xy-super-console #xy-support {
+                    background: linear-gradient(110deg, #50273f, #472338);
+                    color: #ffc4d5;
+                    box-shadow: inset 0 0 0 1px #fb718548;
+                    text-decoration: none;
+                    transition: box-shadow .16s, filter .16s;
+                }
+                #xy-super-console.xy-theme-light #xy-support {
+                    background: linear-gradient(110deg, #fff1f2, #ffe4ec);
+                    color: #a61449;
+                }
+                #xy-super-console #xy-support:hover {
+                    box-shadow: inset 0 0 0 1px #fb7185, 0 2px 8px #f43f5e26;
+                    filter: saturate(1.3);
+                }
+                #xy-super-console #xy-support:focus-visible {
+                    outline: 2px solid var(--xy-accent);
+                    outline-offset: 1px;
+                }
             </style>
             
             <div id="xy-drag-handle" style="padding: 14px 18px 12px 18px; background: rgba(15,23,42,0.5); border-bottom: 1px solid var(--xy-border); cursor: grab; display: flex; flex-direction: column; gap: 10px; user-select: none;">
@@ -17680,6 +17727,9 @@ var XYExport = (function (Hinote) {  'use strict';
                     <div id="xy-seg-zone" class="xy-seg-item active" title="当前区域">小雅引擎</div>
                     <div id="xy-seg-feedback" class="xy-seg-item" title="反馈问题或建议">反馈</div>
                     <div id="xy-seg-update" class="xy-seg-item" title="检查脚本更新">↻ 检查更新<span class="xy-seg-dot"></span></div>
+                    <a id="xy-support" class="xy-seg-item" href="https://ifdian.net/order/create?user_id=6b228f64179c11f197c25254001e7c00&amp;remark=&amp;affiliate_code=" target="_blank" rel="noopener noreferrer" title="在爱发电打赏作者（新窗口打开）">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 21 3.5 12.6C-2 6.8 5.6-.9 11 4.5l1 1 1-1c5.4-5.4 13 2.3 7.5 8.1Z"/></svg>打赏作者
+                    </a>
                 </div>
             </div>
 

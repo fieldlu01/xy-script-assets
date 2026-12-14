@@ -1,6 +1,6 @@
 {
-  "version": "3.7.6.9",
-  "updatedAt": "2026-12-02",
+  "version": "3.7.6.10",
+  "updatedAt": "2026-12-14",
   "installUrl": "https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
   "links": {
     "install": {
@@ -13,11 +13,7 @@
     }
   },
   "notes": [
-    "🛡️ 修复云端同步三处静默失败：① 限速响应由 `200 + 异常标记` 改为 `429`（原会被误判成功、标记已同步后不再重试）② 同步结果改回报真实新增条数（重复项不计入）③ 单条答案上限 2000→8000，超长条目回报计数并由脚本提示",
-    "🔧 修复云端同步静默失败：两端口径不一致导致写入结果恒为 0 却显示成功；现已统一，同步与读回实测一致",
-    "👤 修复昵称上传从未生效：`registerClient()` 在 worker 模式下直接 return（仅 supabase 分支执行），且 Supabase `register_client` RPC 已成空壳只返回不写库；新增 Worker `POST /register` 用 service_role 直写 clients 表，并按 uid 归并 canonical、维护 calls",
-    "⚖️ 协议改为 AGPL-3.0：整体由 GPL-3.0 改为 AGPL-3.0-or-later，LICENSE / THIRD_PARTY_NOTICES / README 同步",
-    "☁️ 云题库端点迁到自定义域名 bank.fieldlu.top：原 workers.dev 域名在国内被 DNS 污染（解析到不可达 IP），改用挂在 fieldlu.top 上的 Worker，国内直连可用；旧端点 loadCfg 自动强迁",
-    "⚡ 读答案并行分块：200 题/批 × 4 并发，单块 25s 超时 + 失败不拖垮整体；同步与读取统一到 answers 表，端到端实测通过"
+    "在主面板顶部新增「打赏作者」，点击后在新标签页打开爱发电。",
+    "调整深浅主题下的标题栏、导航选中状态和卡片间距。"
   ]
 }
