@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{execFileSync}=require('node:child_process');
 const src=fs.readFileSync(require.resolve('../小雅辅助工具.user.js'),'utf8').replaceAll('\r','');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'xy-layout-'));
-const functions=['xyBuildPanelTemplate','xyExpPanelHTML','injectIntoHost','xyExpSyncUI','xyBoardApplyState','renderNotice','autoLink'].map(name=>{
+const functions=['dirUnitChildren','dirIsUnit','dirFileSize','countDirFiles','dlFileType','dlFileExt','xyLooksLikeFile','dirIcon','buildDirHtml','dirFilter','renderCourseDirectory','bindDirectory','xyBuildPanelTemplate','xyExpPanelHTML','injectIntoHost','xyExpSyncUI','xyBoardApplyState','renderNotice','autoLink'].map(name=>{
  const i=src.indexOf('    function '+name+'(');
  if(i<0)throw Error(name);
  return src.slice(i,src.indexOf('\n    }',i)+6);
@@ -16,6 +16,8 @@ let light=false,T=(a,b)=>light?b:a,SCRIPT_LABEL='${src.match(/@version\s+([\d.]+
 ${functions}
 ${printing}
 const hwPaperInfo={title:"练习",description:[]};
+let opened='';
+const dirResourceUrl=n=>'test/'+n.id,xyGoto=url=>{opened=url};
 const get=id=>document.getElementById(id), root=get('xy-super-console'),errors=[],escapeHtml=x=>x;
 (async()=>{try{
 for(const theme of ['dark','light']){
@@ -33,11 +35,29 @@ for(const theme of ['dark','light']){
  get('xy-dl-progress-file').textContent='ProjectFinalReport'.repeat(8)+'.pdf';
  get('xy-exp-preview-body').textContent='等待题目数据';
  renderNotice({title:'更新公告',items:['欢迎反馈建议']},'xy-bc');
+ const dir=get('xy-view-dir');
+ bindDirectory(dir);
+ renderCourseDirectory([{id:1,name:'第一章 基础',_children:[{id:2,name:'案例',_children:[{id:3,name:'实验资料'.repeat(15)+'.pdf',size:3600000}]},{id:4,name:'课后作业',task_type:2}]},{id:5,name:'空章节',type:'folder'}]);
+ const fold=dir.querySelector('.xy-dir-fold'), search=get('xy-dir-search'), list=get('xy-dir-list');
+ if(!get('xy-dir-status').textContent.includes('2 项资源'))throw Error('wrong count');
+ fold.click(); if(!dir.querySelector('.xy-dir-body').hidden)throw Error('fold');
+ search.value='实验';search.dispatchEvent(new Event('input'));
+ if(dir.querySelector('.xy-dir-body').hidden||!get('xy-dir-results').textContent.includes('1 项')) throw Error('filter');
+ search.value='.pdf';search.dispatchEvent(new Event('input'));if(!get('xy-dir-results').textContent.includes('1 项'))throw Error('extension');
+ dir.querySelector('.xy-dir-item .xy-dir-name').click();if(opened!=='test/3')throw Error('link');
+ search.value='不存在';search.dispatchEvent(new Event('input'));if(get('xy-dir-empty').hidden)throw Error('empty');
+ search.value='';search.dispatchEvent(new Event('input'));if(!dir.querySelector('.xy-dir-body').hidden)throw Error('restore');
+ const toggle=get('xy-dir-fold-all'); if(toggle.dataset.open==='1')toggle.click();toggle.click();
+ if(dir.querySelector('.xy-dir-body[hidden]'))throw Error('expand');
  const views=[...root.querySelectorAll('[id^="xy-view-"]')];
  for(const width of [320,360,440,640]){
   root.style.width=width+'px';
   for(const view of views){
    views.forEach(v=>v.style.display=v===view?'block':'none');
+   if(view===dir){
+    if(get('xy-bc-toggle').getBoundingClientRect().top>=dir.getBoundingClientRect().top||get('xy-bc2-toggle').getBoundingClientRect().top>=dir.getBoundingClientRect().top)throw Error('board order');
+    for(const name of dir.querySelectorAll('.xy-dir-name'))if(name.scrollWidth>name.clientWidth+1||name.scrollHeight>name.clientHeight+1)throw Error('directory title overflow');
+   }
    for(const el of root.querySelectorAll('button,label,.xy-seg-item,.xy-mini-btn,[id^="xy-view-"],#xy-drag-handle,#xy-real-time,#xy-main-body,#xy-exp-panel,#xy-handle-row2,#xy-sys-ctrl,.xy-dl-listmeta,.xy-course-dashboard-tools')){
     if(!el.clientWidth) continue;
     const r=el.getBoundingClientRect();

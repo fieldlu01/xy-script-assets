@@ -4913,7 +4913,7 @@ function xyChoiceIds(items, raw) {
     function countDirFiles(nodes) {
         let c = 0;
         (Array.isArray(nodes) ? nodes : []).forEach(n => {
-            if (dirUnitChildren(n).length) c += countDirFiles(dirUnitChildren(n));
+            if (dirIsUnit(n)) c += countDirFiles(dirUnitChildren(n));
             else c++;
         });
         return c;
@@ -4921,34 +4921,42 @@ function xyChoiceIds(items, raw) {
     /** 目录区数据装载编排：取课程 ID → loadCourseResources → buildDirTree → 渲染；全程状态条反馈（加载中/N项/失败可重试）。
      * [DEEP-DOC]
      */
+    let xyDirRequest = 0;
     async function loadCourseDirectory() {
         const box = document.getElementById('xy-dir-list');
         const statusEl = document.getElementById('xy-dir-status');
         if (!box) return;
+        const request = ++xyDirRequest;
+        const panel = box.closest('#xy-view-dir');
+        const search = panel.querySelector('#xy-dir-search');
+        panel.querySelector('.xy-dir-tools').hidden = true;
+        panel.querySelector('#xy-dir-empty').hidden = true;
+        panel.querySelector('#xy-dir-results').textContent = '';
         const groupId = getCourseGroupId();
         const requestedGroupKey = courseGroupKey(groupId);
         if (requestedGroupKey && !isCurrentCourseGroup(requestedGroupKey)) return;
+        if (box.dataset.course !== requestedGroupKey) search.value = '';
+        box.dataset.course = requestedGroupKey || '';
         if (!requestedGroupKey) {
-            box.innerHTML = '<div style="color:#94a3b8;text-align:center;padding:24px 0;font-size:13px;">未检测到课程 ID</div>';
+            box.innerHTML = '<div class="xy-dir-state">未检测到课程 ID</div>';
             if (statusEl) statusEl.textContent = '未检测到课程';
             return;
         }
-        box.innerHTML = '<div style="color:#94a3b8;text-align:center;padding:24px 0;font-size:13px;">正在读取课程目录</div>';
+        box.innerHTML = '<div class="xy-dir-state">正在读取课程目录</div>';
         if (statusEl) statusEl.textContent = '读取中';
         try {
             const resources = await loadCourseResources(groupId);
-            if (!isCurrentCourseGroup(requestedGroupKey)) return;
+            if (request !== xyDirRequest || !box.isConnected || !isCurrentCourseGroup(requestedGroupKey)) return;
             if (!resources || !resources.length) {
-                box.innerHTML = '<div style="color:#94a3b8;text-align:center;padding:24px 0;font-size:13px;">暂无课程目录数据</div>';
+                box.innerHTML = '<div class="xy-dir-state">暂无课程目录数据</div>';
                 if (statusEl) statusEl.textContent = '目录为空';
                 return;
             }
             const tree = buildDirTree(resources);
-            if (statusEl) statusEl.textContent = '' + countDirFiles(tree) + '项';
             renderCourseDirectory(tree);
         } catch (e) {
-            if (!isCurrentCourseGroup(requestedGroupKey)) return;
-            box.innerHTML = '<div style="color:#94a3b8;text-align:center;padding:24px 0;font-size:13px;">课程目录读取失败</div>';
+            if (request !== xyDirRequest || !box.isConnected || !isCurrentCourseGroup(requestedGroupKey)) return;
+            box.innerHTML = '<div class="xy-dir-state">课程目录读取失败</div>';
             if (statusEl) statusEl.textContent = '读取失败';
             console.warn('[小雅] 课程目录读取失败:', e);
         }
@@ -4969,56 +4977,126 @@ function xyChoiceIds(items, raw) {
         const parentId = rawParentId !== null && rawParentId !== '1' ? rawParentId : selfId;
         return `/app/jx-web/${pathPrefix}/${groupId}/resource/${parentId}/${selfId}`;
     }
-    /**
-     * 目录树 HTML 生成：逐节点产出单元折叠头（缩进=depth*14px、± 折叠标记、
-     * 项数角标）或文件行（勾选框 + 类型徽章 + 名称 + 大小 + 预览按钮），
-     * 全部动态文本 escapeHtml；勾选态从 downloadSelectedIds 读回保持视觉一致。
-     * [DEEP-DOC]
-     */
-    function buildDirHtml(nodes, depth) {
-        let html = '';
-        (Array.isArray(nodes) ? nodes : []).forEach(n => {
-            const name = n.name || n.title || '';
+    // 目录行与下载区共用类型判断。图形均为内联路径，不加载第三方图标。
+    function dirIcon(kind) {
+        const shapes = {
+            video:'M3 6h18v12H3z M10 9l5 3-5 3z',
+            audio:'M9 17V5l11-2v12M9 17a3 3 0 1 1-3-3h3m11 1a3 3 0 1 1-3-3h3',
+            pdf:'M6 2h8l5 5v15H6z M14 2v6h5 M9 12h7M9 16h5',
+            ppt:'M3 4h18v13H3z M12 17v4m-4 0h8M7 13l4-4 3 2 3-3',
+            xls:'M3 4h18v16H3z M3 9h18M3 14h18M9 9v11M15 9v11',
+            task:'M8 5H5v16h14V5h-3M9 3h6v4H9z M8 14l3 3 5-6',
+            folder:'M3 6h7l2 2h9v11H3z',
+            down:'M6 9l6 6 6-6',right:'M9 6l6 6-6 6',
+            doc:'M6 2h8l5 5v15H6z M14 2v6h5 M9 12h7M9 16h7'
+        };
+        return `<svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${shapes[kind] || shapes.doc}"/></svg>`;
+    }
+
+    function buildDirHtml(nodes, depth = 0) {
+        let section = 0;
+        return nodes.map(n => {
+            const rawName = String(n.name || n.title || '未命名资源');
+            const name = escapeHtml(rawName);
+            const url = escapeHtml(dirResourceUrl(n));
             if (dirIsUnit(n)) {
                 const kids = dirUnitChildren(n);
                 const count = countDirFiles(kids);
-                const uUrl = dirResourceUrl(n);
-                html += `
-                    <div>
-                        <div class="xy-dir-head" style="display:flex; align-items:center; gap:6px; padding:6px 10px; border-radius:8px; margin:1px 0; margin-left:${depth * 14}px;">
-                            <span data-marker style="width:12px; flex-shrink:0; text-align:center; font-size:10px; color:${T('#94a3b8','#64748b')}; cursor:pointer;" title="点击展开/收起">−</span>
-                            <span data-dir-url="${escapeHtml(uUrl)}" style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; font-weight:700; color:${T('#c7d2fe','#4338ca')}; cursor:pointer;" title="点击跳转：${escapeHtml(name)}">${escapeHtml(name)}</span>
-                            <span style="font-size:10px; color:${T('#64748b','#94a3b8')}; flex-shrink:0; cursor:pointer;">${count} 项</span>
-                        </div>
-                        <div class="xy-dir-body" style="margin-left:${(depth + 1) * 14}px;">${buildDirHtml(kids, depth + 1)}</div>
-                    </div>`;
-            } else {
-                const type = n.task_type !== undefined ? n.task_type : n.type;
-                const numType = Number(type);
-                const isTask = numType >= 2 && numType <= 5;
-                const taskLabel = ({ 2: '作业', 3: '练习', 4: '测验', 5: '问卷' })[numType] || '任务';
-                const chip = isTask
-                    ? `<span style="display:inline-flex;align-items:center;justify-content:center;min-width:36px;padding:1px 5px;border-radius:5px;background:#6366f1;color:#fff;font-size:9px;font-weight:800;flex-shrink:0;">${taskLabel}</span>`
-                    : dlFileChip(name);
-                const fUrl = dirResourceUrl(n);
-                html += `
-                    <div data-dir-url="${escapeHtml(fUrl)}" title="点击跳转：${escapeHtml(name)}" style="display:flex; align-items:center; gap:8px; padding:5px 8px; margin-left:${depth * 14}px; border-radius:6px; cursor:pointer;" onmouseover="this.style.background='${T('rgba(129,140,248,0.12)','#eef2ff')}'" onmouseout="this.style.background='transparent'">
-                        ${chip}
-                        <span style="flex:1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11.5px; color:${T('#e2e8f0','#0f172a')};" title="${escapeHtml(name)}">${escapeHtml(name)}</span>
-                        <span style="font-size:10px; color:${T('#64748b','#94a3b8')}; flex-shrink:0;">${dirFileSize(n)}</span>
-                        <span style="font-size:10px; color:${T('#a5b4fc','#6366f1')}; flex-shrink:0;">↗</span>
-                    </div>`;
+                const badge = depth ? dirIcon('folder') : String(++section).padStart(2,'0');
+                return `<section class="xy-dir-group${depth ? ' xy-dir-sub' : ''}">
+                    <div class="xy-dir-head">
+                        <button type="button" class="xy-dir-link" data-dir-url="${url}" title="进入章节 · ${name}">
+                            <span class="xy-dir-index">${badge}</span><span class="xy-dir-name">${name}</span>
+                        </button>
+                        <button type="button" class="xy-dir-fold" aria-expanded="true" aria-label="展开或收起 ${name}">
+                            <span>${count} 项</span>${dirIcon('down')}
+                        </button>
+                    </div>
+                    <div class="xy-dir-body">${kids.length ? buildDirHtml(kids,depth+1) : '<div class="xy-dir-state">本章暂无资料</div>'}</div>
+                </section>`;
             }
-        });
-        return html;
+            const task = ({2:'作业',3:'练习',4:'测验',5:'问卷',6:'讨论'})[Number(n.task_type ?? n.property?.task_type ?? n.type)];
+            const kind = task ? 'task' : dlFileType(rawName);
+            const ext = dlFileExt(rawName).toUpperCase();
+            const displayName = ext && kind !== 'other' && !task
+                ? escapeHtml(rawName.trim().slice(0,-ext.length-1).trim() || rawName) : name;
+            const label = task || ({video:'视频',audio:'音频',zip:'压缩包'})[kind] || ext || '资料';
+            const meta = [label,dirFileSize(n).replace(/(KB|MB)$/, ' $1')].filter(Boolean).join('  ·  ');
+            return `<button type="button" class="xy-dir-item" data-dir-url="${url}" title="${name}">
+                <span class="xy-dir-glyph" data-kind="${kind}">${dirIcon(kind)}</span>
+                <span class="xy-dir-copy"><span class="xy-dir-name">${displayName}</span><small>${escapeHtml(meta)}</small></span>
+                ${dirIcon('right')}
+            </button>`;
+        }).join('');
     }
-    /** 目录区总渲染：状态条（N 项 / 加载中 / 失败重试）+ buildDirHtml 产物注入 + 底部计数。
-     * [DEEP-DOC]
-     */
+
     function renderCourseDirectory(nodes) {
         const box = document.getElementById('xy-dir-list');
         if (!box) return;
-        box.innerHTML = buildDirHtml(nodes, 0);
+        const panel = box.closest('#xy-view-dir');
+        const groups = nodes.filter(dirIsUnit).length;
+        const total = countDirFiles(nodes);
+        panel.querySelector('#xy-dir-status').textContent = (groups ? groups + ' 个章节  ·  ' : '') + total + ' 项资源';
+        box.innerHTML = buildDirHtml(nodes);
+        panel.querySelector('.xy-dir-tools').hidden = false;
+        dirFilter(panel);
+    }
+
+    function dirFilter(panel) {
+        const query = panel.querySelector('#xy-dir-search').value.trim().toLowerCase();
+        const list = panel.querySelector('#xy-dir-list');
+        const all = panel.querySelector('#xy-dir-fold-all');
+        let matches = 0, open = false;
+        function visit(parent, include) {
+            let visible = false;
+            for (const row of parent.children) {
+                const group = row.classList.contains('xy-dir-group');
+                if (!group && !row.classList.contains('xy-dir-item')) continue;
+                const name = (group ? row.querySelector('.xy-dir-name').textContent : row.title).toLowerCase();
+                let show = include || name.includes(query);
+                if (group) {
+                    const button = row.querySelector('.xy-dir-fold');
+                    const body = row.querySelector('.xy-dir-body');
+                    show = visit(body,show) || show;
+                    const expanded = button.dataset.closed !== '1' || (query && button.dataset.query !== query);
+                    button.setAttribute('aria-expanded',String(!!expanded));
+                    body.hidden = !expanded;
+                    if (show && expanded) open = true;
+                } else if (show) matches++;
+                row.hidden = !show;
+                visible ||= show;
+            }
+            return visible;
+        }
+        panel.querySelector('#xy-dir-empty').hidden = visit(list,!query);
+        all.hidden = !list.querySelector('.xy-dir-group:not([hidden])');
+        all.textContent = open ? '全部收起' : '全部展开';
+        all.dataset.open = open ? '1' : '0';
+        panel.querySelector('#xy-dir-results').textContent = query ? '找到 ' + matches + ' 项资源' : '';
+    }
+
+    function bindDirectory(panel) {
+        if (!panel || panel.dataset.boundDir) return;
+        panel.dataset.boundDir = '1';
+        const search = panel.querySelector('#xy-dir-search');
+        const fold = (button,closed) => {
+            button.dataset.closed = closed ? '1' : '0';
+            button.dataset.query = search.value.trim().toLowerCase();
+        };
+        search.addEventListener('input',()=>dirFilter(panel));
+        panel.querySelector('#xy-dir-fold-all').onclick = e => {
+            const close = e.currentTarget.dataset.open === '1';
+            panel.querySelectorAll('.xy-dir-group:not([hidden]) > .xy-dir-head .xy-dir-fold').forEach(btn=>fold(btn,close));
+            dirFilter(panel);
+        };
+        panel.querySelector('#xy-dir-list').onclick = e => {
+            const link = e.target.closest('[data-dir-url]');
+            if (link) { if (link.dataset.dirUrl) xyGoto(link.dataset.dirUrl); return; }
+            const button = e.target.closest('.xy-dir-fold');
+            if (!button) return;
+            fold(button,button.getAttribute('aria-expanded') === 'true');
+            dirFilter(panel);
+        };
     }
     /** 当前过滤条件（关键词+类型集）下可见文件数统计，供目录区与下载区的计数徽章。
      * [DEEP-DOC]
@@ -18128,7 +18206,7 @@ var XYExport = (function (Hinote) {  'use strict';
                 #xy-super-console.xy-theme-light #xy-btn-schedule .xy-tool-glyph { color:#9e5a00; }
                 #xy-super-console :is(#xy-engine-video,#xy-engine-doc) > div:first-child { display:flex; align-items:center; justify-content:space-between; font-size:12px !important; }
                 #xy-super-console :is(#xy-dir-status,#xy-hw-status,#xy-dl-status-meta,#xy-video-status,#xy-doc-status) { font-size:11px !important; color:var(--xy-text2) !important; }
-                #xy-super-console :is(#xy-view-hw,#xy-view-dir,#xy-view-disc) > div:first-child,
+                #xy-super-console :is(#xy-view-hw,#xy-view-disc) > div:first-child,
                 #xy-super-console :is(.xy-course-dashboard-head,#xy-dl-status,.xy-overview-head) {
                     border-radius:14px; background:linear-gradient(115deg,#818cf81a,#2dd4bf0a),var(--xy-paper) !important;
                     border:1px solid var(--xy-line) !important; padding:12px 14px; box-sizing:border-box;
@@ -18292,6 +18370,69 @@ var XYExport = (function (Hinote) {  'use strict';
                     #xy-dashboard-overlay > div > div:first-child,#xy-schedule-overlay .xy-plan-window > div:first-child { padding:15px 18px !important; }
                     #xy-dashboard-overlay > div > div:first-child > div,#xy-schedule-overlay .xy-plan-window > div:first-child > div { font-size:17px !important; flex-wrap:wrap; }
                 }
+
+                /* 课程目录使用主面板滚动区，嵌套章节不再累加行内缩进。 */
+                #xy-view-dir [hidden] { display:none !important; }
+                #xy-view-dir button { cursor:pointer; border:0; background:none; padding:0; font-size:13px; color:inherit; }
+                #xy-view-dir .xy-dir-cover {
+                    position:relative; isolation:isolate; overflow:hidden; border-radius:17px;
+                    padding:17px 18px; color:#fff; background:linear-gradient(112deg,#172752,#413e99 65%,#7060ce);
+                    box-shadow:0 5px 15px #16144f24; text-align:left;
+                }
+                #xy-view-dir .xy-dir-art { position:absolute; height:100%; width:auto; right:9px; top:0; z-index:-1; }
+                #xy-view-dir .xy-dir-cover h3 { margin:0; font-family:inherit; font-size:21px; font-weight:700; line-height:1.35; letter-spacing:.045em; color:white; }
+                #xy-super-console #xy-view-dir #xy-dir-status { display:block; margin:4px 0 15px; color:#dbe4ff !important; font-size:12px !important; }
+                #xy-view-dir .xy-dir-actions { display:flex; gap:8px; }
+                #xy-view-dir .xy-dir-actions button { display:flex; align-items:center; gap:5px; height:32px; padding:0 12px; font-size:12px; font-weight:600; border-radius:9px; color:#fff; background:#ffffff18; border:1px solid #ffffff42; white-space:nowrap; }
+                #xy-view-dir #xy-dir-play { background:#f9fbff; color:#272967; }
+                #xy-view-dir #xy-dir-refresh { position:absolute; right:10px; top:10px; display:grid; place-items:center; width:28px; height:28px; border-radius:50%; background:#17245561; color:white; }
+                #xy-view-dir .xy-dir-cover button:hover { box-shadow:0 0 0 2px #91f8eaab; }
+                #xy-view-dir .xy-dir-tools { position:sticky; top:0; z-index:2; background:var(--xy-well); border-radius:10px; display:flex; align-items:center; gap:12px; margin:13px 0; }
+                #xy-view-dir .xy-dir-find { position:relative; min-width:0; flex:1; }
+                #xy-view-dir .xy-dir-find svg { position:absolute; left:12px; top:11px; pointer-events:none; color:var(--xy-text-muted); }
+                #xy-super-console #xy-view-dir #xy-dir-search { display:block; width:100%; padding:0 10px 0 36px; height:38px; font-size:13px; background:var(--xy-paper) !important; }
+                #xy-view-dir #xy-dir-search::placeholder { color:var(--xy-text-muted); }
+                #xy-view-dir #xy-dir-fold-all { flex:none; color:var(--xy-ink); padding:7px 3px; font-size:12px; font-weight:600; }
+                #xy-view-dir #xy-dir-results:not(:empty) { font-size:12px; margin:0 0 8px 2px; color:var(--xy-text2); }
+                #xy-dir-list { display:grid; grid-template-columns:minmax(0,1fr); gap:10px; }
+                #xy-view-dir .xy-dir-group, #xy-view-dir #xy-dir-list > .xy-dir-item {
+                    background:var(--xy-paper); border:1px solid var(--xy-line); border-radius:15px; box-shadow:var(--xy-depth);
+                }
+                #xy-view-dir .xy-dir-head { display:flex; align-items:stretch; gap:4px; padding:0 8px 0 12px; border-radius:14px; background:linear-gradient(90deg,#7778ed10,transparent); }
+                #xy-view-dir .xy-dir-link, #xy-view-dir .xy-dir-fold { display:flex; align-items:center; gap:10px; min-height:54px; padding:10px 0; }
+                #xy-view-dir .xy-dir-link { flex:1; text-align:left; min-width:0; font-size:14px; font-weight:650; color:var(--xy-text); }
+                #xy-view-dir .xy-dir-index { display:grid; place-items:center; flex:none; width:31px; height:31px; background:var(--xy-soft); color:var(--xy-ink); font:700 14px/1 Consolas,monospace; border-radius:10px; }
+                #xy-view-dir .xy-dir-fold { padding-inline:4px; font-size:12px; white-space:nowrap; gap:3px; flex:none; color:var(--xy-text2); }
+                #xy-view-dir .xy-dir-fold svg { width:15px; }
+                #xy-view-dir .xy-dir-fold[aria-expanded=false] svg { transform:rotate(-90deg); }
+                #xy-view-dir .xy-dir-body { padding:3px 6px 5px; border-top:1px solid var(--xy-line); }
+                #xy-view-dir .xy-dir-sub { border:none; box-shadow:none; border-radius:9px; }
+                #xy-view-dir .xy-dir-sub .xy-dir-head { background:var(--xy-well); padding-left:6px; border-radius:9px; }
+                #xy-view-dir .xy-dir-sub .xy-dir-link { font-size:13px; color:var(--xy-ink); }
+                #xy-view-dir .xy-dir-sub .xy-dir-index { background:none; }
+                #xy-view-dir .xy-dir-sub .xy-dir-body { padding:0 0 0 9px; border:0; }
+                #xy-view-dir .xy-dir-sub .xy-dir-sub .xy-dir-body { padding-left:0; }
+                #xy-view-dir :is(.xy-dir-item,.xy-dir-link,.xy-dir-fold) { scroll-margin-top:48px; }
+                #xy-view-dir .xy-dir-item { display:flex; align-items:center; width:100%; padding:10px 7px; gap:10px; text-align:left; border-radius:10px; color:var(--xy-text); }
+                #xy-view-dir .xy-dir-name { display:block; min-width:0; line-height:1.55; white-space:normal; word-break:normal; overflow-wrap:anywhere; text-wrap:pretty; }
+                #xy-view-dir .xy-dir-copy { min-width:0; flex:1; font-weight:500; }
+                #xy-view-dir .xy-dir-copy small { display:block; color:var(--xy-text-muted); font-size:11.5px; line-height:1.5; margin-top:2px; }
+                #xy-view-dir .xy-dir-item > svg { color:var(--xy-text-muted); width:14px; flex:none; }
+                #xy-view-dir .xy-dir-glyph { display:grid; place-items:center; flex:none; width:32px; height:35px; border-radius:10px; background:#548efc1a; color:#719ff6; }
+                #xy-view-dir .xy-dir-glyph[data-kind=video] { background:#9663ef1c; color:#a47bea; }
+                #xy-view-dir .xy-dir-glyph[data-kind=pdf] { background:#ed60661a; color:#e66369; }
+                #xy-view-dir .xy-dir-glyph[data-kind=ppt] { background:#f296261c; color:#df902b; }
+                #xy-view-dir .xy-dir-glyph[data-kind=task] { background:#13af981c; color:var(--xy-mint); }
+                #xy-view-dir .xy-dir-item:hover { background-color:var(--xy-soft); }
+                #xy-view-dir :is(.xy-dir-link,.xy-dir-fold,.xy-dir-item):hover { color:var(--xy-ink); }
+                #xy-view-dir .xy-dir-state { text-align:center; padding:22px 10px; color:var(--xy-text2); font-size:13px; }
+                @container (max-width:380px) {
+                    #xy-view-dir .xy-dir-art { width:41%; right:0; top:4px; }
+                    #xy-view-dir .xy-dir-cover { padding:14px; }
+                    #xy-view-dir .xy-dir-actions button { padding-inline:9px; }
+                    #xy-view-dir .xy-dir-head { padding-left:9px; }
+                    #xy-view-dir .xy-dir-link,#xy-view-dir .xy-dir-item { gap:7px; }
+                }
             </style>
             
             <div id="xy-drag-handle" style="padding: 14px 18px 12px 18px; background: rgba(15,23,42,0.5); border-bottom: 1px solid var(--xy-border); cursor: grab; display: flex; flex-direction: column; gap: 10px; user-select: none;">
@@ -18385,20 +18526,44 @@ var XYExport = (function (Hinote) {  'use strict';
                     <div id="xy-overview-content" class="xy-overview-content"></div>
                 </div>
 
-                <div id="xy-view-dir" style="display:none; flex-shrink: 0;">
-                    <div style="display:flex; align-items:center; gap:9px; padding:10px 14px; border-radius:10px; background: ${T('rgba(99,102,241,0.08)','#eef2ff')}; border: 1px solid ${T('rgba(129,140,248,0.22)','#c7d2fe')}; margin-bottom:10px;">
-                        <span style="width:8px; height:8px; border-radius:99px; background:#818cf8; box-shadow:0 0 10px rgba(129,140,248,.6); flex-shrink:0;"></span>
-                        <span style="font-size:12.5px; font-weight:700; color:${T('#e2e8f0','#0f172a')};">课程目录</span>
-                        <span id="xy-dir-status" style="margin-left:auto; font-size:10px; color:${T('#94a3b8','#64748b')};">读取中</span>
+                <div id="xy-view-dir" style="display:none;flex-shrink:0">
+                    <header class="xy-dir-cover">
+                        <svg class="xy-dir-art" viewBox="0 0 180 134" aria-hidden="true">
+                            <circle cx="112" cy="64" r="57" fill="#fff" opacity=".07"/>
+                            <circle cx="112" cy="64" r="46" fill="none" stroke="#e6e1ff" opacity=".27"/>
+                            <g fill="#ffe0a2"><path d="M43 21l2 7 7 2-7 2-2 7-2-7-7-2 7-2zM151 13l1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5z"/><circle cx="76" cy="13" r="2"/><circle cx="167" cy="84" r="2"/></g>
+                            <path d="M33 81l69-26 67 32-66 33-70-29z" fill="#171950" opacity=".38"/>
+                            <path d="M32 75l66-26 67 29v10l-65 30-68-31z" fill="#14a7a3"/>
+                            <path d="M32 75l68 30 65-27-67-29z" fill="#70e0ca"/>
+                            <path d="M100 108l62-27v5l-62 28z" fill="#c3f0e8"/>
+                            <path d="M42 65l61-24 60 27v9l-61 28-60-29z" fill="#6755dc"/>
+                            <path d="M42 65l60 28 61-25-60-27z" fill="#aca3ff"/>
+                            <path d="M102 96l58-25v5l-58 26z" fill="#ebeaff"/>
+                            <path d="M52 49l63-23 47 24-63 28z" fill="#ffe6a2"/>
+                            <path d="M52 49l47 29v12L52 61z" fill="#e59553"/>
+                            <path d="M99 78l63-28v12L99 90z" fill="#ffe4a8"/>
+                            <path d="M99 80l60-27v7L99 87z" fill="#fff6dc"/>
+                            <path d="M66 57l58-25 9 5-58 25v17l-5-6-4 1z" fill="#fa706b"/>
+                            <path d="M97 49l18-8 17 9-18 8z" stroke="#af683c" stroke-width="1.3" fill="none"/>
+                        </svg>
+                        <h3>课程目录</h3>
+                        <span id="xy-dir-status" role="status">正在读取</span>
+                        <div class="xy-dir-actions">
+                            <button type="button" id="xy-dir-play"><svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M4 2l10 6-10 6z" fill="currentColor"/></svg>一键调度</button>
+                            <button type="button" id="xy-dir-download">下载区</button>
+                        </div>
+                        <button type="button" id="xy-dir-refresh" aria-label="刷新目录" title="刷新目录"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 7M20 4v7h-7"/></svg></button>
+                    </header>
+                    <div class="xy-dir-tools" hidden>
+                        <div class="xy-dir-find">
+                            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                            <input type="search" id="xy-dir-search" placeholder="搜索章节或资料" aria-label="搜索章节或资料" autocomplete="off">
+                        </div>
+                        <button type="button" id="xy-dir-fold-all">全部收起</button>
                     </div>
-                    <div style="display:flex; gap:8px; margin-bottom:10px;">
-                        <button class="xy-action-btn" id="xy-dir-play" style="flex:1; min-height:36px; font-size:12px; background:${T('rgba(16,185,129,0.12)','#ecfdf5')}; border-color:${T('rgba(16,185,129,0.25)','#a7f3d0')}; color:${T('#34d399','#059669')};">一键调度</button>
-                        <button class="xy-action-btn" id="xy-dir-download" style="flex:1; min-height:36px; font-size:12px; background:${T('rgba(52,211,153,0.12)','#d1fae5')}; border-color:${T('rgba(52,211,153,0.25)','#a7f3d0')}; color:${T('#6ee7b7','#059669')};">下载区</button>
-                        <button class="xy-action-btn" id="xy-dir-refresh" style="flex:1; min-height:36px; font-size:12px;">刷新</button>
-                    </div>
-                    <div style="max-height:300px; overflow-y:auto; border:1px solid ${T('rgba(71,85,105,0.18)','#e2e8f0')}; border-radius:11px; background:${T('rgba(15,23,42,0.35)','#ffffff')}; padding:4px;" id="xy-dir-list">
-                        <div style="color:${T('#94a3b8','#64748b')}; text-align:center; padding:24px 0; font-size:13px;">正在读取课程目录</div>
-                    </div>
+                    <div id="xy-dir-results" role="status"></div>
+                    <div id="xy-dir-list"><div class="xy-dir-state">正在读取课程目录</div></div>
+                    <div id="xy-dir-empty" class="xy-dir-state" hidden>没有匹配的章节或资料</div>
                 </div>
 
                 <div id="xy-view-course" style="display:none; flex-shrink: 0;">
@@ -19035,27 +19200,8 @@ var XYExport = (function (Hinote) {  'use strict';
         if (dirDownloadBtn) dirDownloadBtn.onclick = () => enterDownloadZone();
         const dirRefreshBtn = document.getElementById('xy-dir-refresh');
         if (dirRefreshBtn) dirRefreshBtn.onclick = () => loadCourseDirectory();
-        const dirListBox = document.getElementById('xy-dir-list');
-        if (dirListBox) {
-            dirListBox.addEventListener('click', (e) => {
-                const link = e.target.closest('[data-dir-url]');
-                if (link) {
-                    const url = link.getAttribute('data-dir-url');
-                    if (url) xyGoto(url);
-                    return;
-                }
-                const head = e.target.closest('.xy-dir-head');
-                if (!head) return;
-                const body = head.nextElementSibling;
-                if (!body) return;
-                    const hidden = body.style.display === 'none';
-                    body.style.display = hidden ? '' : 'none';
-                    const marker = head.querySelector('[data-dl-marker]');
-                    if (marker) marker.textContent = hidden ? '−' : '+';
-                });
-        }
+        bindDirectory(document.getElementById('xy-view-dir'));
 
-        
         const hwTabA = document.getElementById('xy-hw-tab-answer');
         if (hwTabA) hwTabA.onclick = () => { hwActiveTab = 'answer'; hwUpdateTabs(); };
         const hwTabR = document.getElementById('xy-hw-tab-result');
