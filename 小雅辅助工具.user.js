@@ -4087,12 +4087,12 @@ function xyChoiceIds(items, raw) {
         const btn = document.getElementById('xy-theme-toggle');
         if (btn) {
             if (settingsState.theme === 'auto') {
-                btn.innerHTML = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18M12 3v18M15 6v12m3-10v8"/></svg>';
+                btn.textContent = '🌓';
                 btn.title = '自动模式 (' + effective + ') - 点击切换';
             } else if (settingsState.theme === 'light') {
-                btn.innerHTML = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 7a5 5 0 1 0 0 10 5 5 0 1 0 0-10M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></svg>'; btn.title = '浅色模式 - 点击切换';
+                btn.textContent = '☀️'; btn.title = '浅色模式 - 点击切换';
             } else {
-                btn.innerHTML = '<svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z"/></svg>'; btn.title = '深色模式 - 点击切换';
+                btn.textContent = '🌙'; btn.title = '深色模式 - 点击切换';
             }
         }
     }
@@ -18097,6 +18097,11 @@ var XYExport = (function (Hinote) {  'use strict';
                     color:var(--xy-text2) !important; border:0; background:transparent;
                     border-radius:8px; box-sizing:border-box;
                 }
+                #xy-super-console #xy-drag-handle :is(#xy-home-open,#xy-theme-toggle) {
+                    font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif !important;
+                    font-size:16px !important; line-height:1; display:grid !important; place-items:center;
+                    text-decoration:none; letter-spacing:0;
+                }
                 #xy-super-console #xy-drag-handle :is(#xy-home-open,#xy-overview-open,#xy-theme-toggle,#xy-minimize):hover {
                     color:var(--xy-ink) !important; background:var(--xy-soft) !important;
                 }
@@ -18300,7 +18305,7 @@ var XYExport = (function (Hinote) {  'use strict';
                          <span class="xy-badge xy-version">${SCRIPT_LABEL}</span>
                     </div>
                     <div style="display:flex; align-items:center; gap:2px;">
-                        <a id="xy-home-open" class="xy-overview-icon xy-home-link" href="http://fieldlu.top/" target="_blank" rel="noopener noreferrer" style="display:flex; align-items:center; justify-content:center; text-decoration:none;" title="脚本主页 · fieldlu.top" aria-label="打开脚本主页 fieldlu.top"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="display:block"><path d="M3.2 10.6 12 3.4l8.8 7.2"/><path d="M5.6 9.6v11h12.8v-11"/><path d="M9.7 20.6v-5.9h4.6v5.9"/></svg></a>
+                        <a id="xy-home-open" class="xy-overview-icon xy-home-link" href="http://fieldlu.top/" target="_blank" rel="noopener noreferrer" style="display:flex; align-items:center; justify-content:center; text-decoration:none;" title="脚本主页 · fieldlu.top" aria-label="打开脚本主页 fieldlu.top">🏠</a>
                         <button id="xy-overview-open" class="xy-overview-icon" type="button" title="课程学习数据概览" aria-label="打开课程学习数据概览"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4v16h18M8 15v-4m5 4V5m5 10V9"/></svg></button>
                         <div id="xy-theme-toggle" style="cursor: pointer; color: ${T('#64748b','#94a3b8')}; padding: 4px 6px; border-radius: 6px; font-size: 14px; transition: 0.2s;" onmouseover="this.style.background='${T('rgba(71,85,105,0.4)','#f1f5f9')}';" onmouseout="this.style.background='transparent';"></div>
                         <div id="xy-minimize" style="cursor: pointer; color: ${T('#64748b','#94a3b8')}; padding: 4px 7px; border-radius: 6px; font-size: 14px; transition: 0.2s; font-weight:700;" onmouseover="this.style.background='${T('rgba(71,85,105,0.4)','#f1f5f9')}'; this.style.color='${T('#e2e8f0','#0f172a')}';" onmouseout="this.style.background='transparent'; this.style.color='${T('#64748b','#94a3b8')}';"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></svg></div>

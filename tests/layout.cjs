@@ -21,7 +21,8 @@ const get=id=>document.getElementById(id), root=get('xy-super-console'),errors=[
 for(const theme of ['dark','light']){
  light=theme==='light'; root.className=light?'xy-theme-light':'';
  root.innerHTML=xyBuildPanelTemplate();injectIntoHost();xyExpSyncUI();
- get('xy-theme-toggle').innerHTML='<svg width="17" height="17"></svg>';
+ get('xy-theme-toggle').textContent=light?'☀️':'🌙';
+ if(get('xy-home-open').textContent.trim()!=='🏠')throw Error('home icon');
  get('xy-seg-zone').textContent='课程学习区';
  get('xy-hw-status').textContent='已提交 · 120 题 · 119.5/120 分';
  get('xy-seg-update').classList.add('is-new');
