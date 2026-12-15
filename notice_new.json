@@ -1,11 +1,11 @@
 {
   "board": "xy-bc",
   "cacheKey": "xy_notice_cache",
-  "title": "3.7.6.10 · 界面焕新",
-  "updatedAt": "2026-12-14",
+  "title": "3.7.6.11 · 作业与导出",
+  "updatedAt": "2026-12-15",
   "items": [
-    "课程总览、学习计时、下载和作业面板换了新样式，深浅主题都已适配。",
-    "已安装早期 3.7.6.10 的用户，请手动覆盖安装以获取新版界面。",
+    "支持核对答案，修复抽题和组合题重复。",
+    "导出题库新增 Markdown 格式。",
     "安装脚本：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js"
   ]
 }
