@@ -1,7 +1,7 @@
 const fs=require('node:fs'),path=require('node:path'),os=require('node:os'),{execFileSync}=require('node:child_process');
 const src=fs.readFileSync(require.resolve('../小雅辅助工具.user.js'),'utf8').replaceAll('\r','');
 const dir=fs.mkdtempSync(path.join(os.tmpdir(),'xy-layout-'));
-const functions=['dirUnitChildren','dirIsUnit','dirFileSize','countDirFiles','dlFileType','dlFileExt','xyLooksLikeFile','dirIcon','buildDirHtml','dirFoldKey','dirFilter','xyBindFolds','renderCourseDirectory','bindDirectory','xyBuildPanelTemplate','xyExpPanelHTML','injectIntoHost','xyExpSyncUI','xyBoardApplyState','renderNotice','autoLink'].map(name=>{
+const functions=['scanDomForUserNames','acceptDiscussionAuthors','dirUnitChildren','dirIsUnit','dirFileSize','countDirFiles','dlFileType','dlFileExt','xyLooksLikeFile','dirIcon','buildDirHtml','dirFoldKey','dirFilter','xyBindFolds','renderCourseDirectory','bindDirectory','xyBuildPanelTemplate','xyExpPanelHTML','injectIntoHost','xyExpSyncUI','xyBoardApplyState','renderNotice','autoLink'].map(name=>{
  const i=src.indexOf('    function '+name+'(');
  if(i<0)throw Error(name);
  return src.slice(i,src.indexOf('\n    }',i)+6);
@@ -20,12 +20,27 @@ const S={key:'x',questions:[{id:7,type:1}],raws:{7:'A'},answers:{7:[1]}};
 const doPull=()=>{},matchFromBank=()=>{},idsFromUrl=()=>({key:'x'}),fetchTaskState=()=>({}),
 setHostStatus=()=>{},log=()=>{},xysToast=()=>{},questionText=()=>'测试题 A.北京 B.上海',hostAnswerText=()=>'A',
 buildPlatformAnswer=(q,v)=>v,fillReviewed=(d,m)=>{saved=m.get(7);return {ok:1,bad:0}};
+const cleanName=v=>v.trim();
 const xyDirClosed=new Set(),xyFoldMemory=new Map();
 const hwPaperInfo={title:"练习",description:[]};
 let opened='';
 const dirResourceUrl=n=>'test/'+n.id,xyGoto=url=>{opened=url};
 const get=id=>document.getElementById(id), root=get('xy-super-console'),errors=[],escapeHtml=x=>x;
 (async()=>{try{
+{
+discState.selectedNames=new Set(['旧记录']);
+discState.discussionId='123';
+const sample=document.createElement('div');
+sample.innerHTML='<div class="course-name">课程名称</div><div class="author-name">外部作者</div><div class="discussion-item"><span class="file-name">文件名称</span><span class="author-name">周同学</span><div class="comment-content"><b class="nickname">正文昵称</b></div></div><div class="reply-item" data-discussion-id="456"><span class="reply-user">其他帖子</span></div>';
+document.body.appendChild(sample);
+root.innerHTML='<div class="comment-item"><span class="author-name">面板作者</span></div>';
+if(scanDomForUserNames().join()!=='周同学')throw Error('discussion scope');
+discState.targetNames=['周同学'];
+acceptDiscussionAuthors();
+if(scanDomForUserNames().length||discState.targetNames.length||discState.selectedNames.size)throw Error('API priority');
+sample.remove();
+}
+
 for(const theme of ['dark','light']){
  light=theme==='light'; root.className=light?'xy-theme-light':'';
  root.innerHTML=xyBuildPanelTemplate();injectIntoHost();xyExpSyncUI();

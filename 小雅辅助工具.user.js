@@ -1862,7 +1862,9 @@ function xyChoiceIds(items, raw) {
     }
 
     try { 
-        discState.targetNames = JSON.parse(GM_getValue('xy_target_names', '[]')); 
+        const cached = JSON.parse(GM_getValue('xy_target_names', '[]'));
+        discState.targetNames = cached.filter(n => typeof n === 'string' && !['云中锦书','青鸟探看'].includes(cleanName(n)));
+        if (cached.length !== discState.targetNames.length) GM_setValue('xy_target_names',JSON.stringify(discState.targetNames));
     } catch(e) { 
         discState.targetNames = []; 
     }
@@ -8560,35 +8562,35 @@ function xyChoiceIds(items, raw) {
             }
         }
     }
-    /**
-     * DOM 启发式扫人：querySelectorAll 匹配 class 含 name/author/nick 及
-     * .reply-user 的元素；文本过滤规则——长度 2-15、无换行无等号、命中黑名单
-     * 词表（回复/评论/作者等功能词）或含课程作业类关键词的剔除；幸存文本经
-     * cleanName 净化去重后返回数组。作为网络抓包名单的补充来源。
-     * [DEEP-DOC]
-     */
+    // 仅在接口尚无有效作者时读取帖子署名。未知页面结构不猜测。
     function scanDomForUserNames() {
-        let names = [];
-        try {
-            const els = document.querySelectorAll('[class*="name"], [class*="author"], [class*="nick"], .reply-user');
-            els.forEach(el => {
-                const cName = (typeof el.className === 'string' ? el.className : '').toLowerCase();
-                if (cName.includes('course') || cName.includes('group') || cName.includes('title') || 
-                    cName.includes('task') || cName.includes('file') || cName.includes('nav') || 
-                    cName.includes('logo') || cName.includes('menu')) {
-                    return;
-                }
-
-                let txt = el.innerText ? el.innerText.trim() : '';
-                if (txt && txt.length > 1 && txt.length <= 15 && !txt.includes('\n') && !txt.includes('=')) {
-                    if (!/^(回复|评论|作者|楼主|老师|助教|管理员|匿名|刚刚|今天|昨天|分享|赞|查看|更多|展开|全部|时间|我的|首页|取消|确定|保存|上传|下载|关闭)$/.test(txt) && !/(课程|作业|考试|测验|班级|任务|交流区)/.test(txt)) {
-                        names.push(cleanName(txt));
-                    }
-                }
-            });
-        } catch(e) {}
-        return names;
+        if (!discState.discussionId || discState.hasApiAuthors || playState.discScrapeBusy) return [];
+        const names = new Set();
+        const rows = '.discussion-item,.discussion-point,.comment-item,.reply-item,[data-point-id],[data-comment-id]';
+        const authors = '.author-name,.comment-author,.reply-user,.user-name,.nickname,[rel="author"],[data-role="author"]';
+        for (const row of document.querySelectorAll(rows)) {
+            if (row.closest('#xy-super-console,[id^="xy-"],[id^="xys-"],[hidden],[aria-hidden="true"]')) continue;
+            const thread = row.closest('[data-discussion-id]');
+            if (thread && thread.dataset.discussionId !== String(discState.discussionId)) continue;
+            for (const el of row.querySelectorAll(authors)) {
+                if (el.closest(rows) !== row || !el.getClientRects().length ||
+                    el.closest('#xy-super-console,[id^="xy-"],[id^="xys-"],[hidden],[aria-hidden="true"],.comment-content,.reply-content,.post-content,blockquote,[contenteditable="true"]')) continue;
+                const name = cleanName(el.innerText);
+                if (name.length < 2 || name.length > 15 || /[\r\n=]|^(匿名|回复|评论|作者|楼主|老师|助教|管理员|刚刚|今天|昨天|分享|赞|查看更多)$/.test(name)) continue;
+                names.add(name);
+            }
+        }
+        return [...names];
     }
+
+    function acceptDiscussionAuthors() {
+        if (discState.hasApiAuthors) return;
+        discState.hasApiAuthors = true;
+        discState.selectedNames.clear();
+        // 接口接管时丢弃临时 DOM 记录，不让页面误识别永久混入名单。
+        discState.targetNames = [];
+    }
+
     /**
      * 讨论区身份捕获事件派发：did/gid 双非空且与现值不同才派发
      * 'xy-disc-captured'（detail 携带双 ID）并更新 discState。幂等设计：
@@ -8613,6 +8615,7 @@ function xyChoiceIds(items, raw) {
         list.forEach(item => { const realName = decodeNickname(item.nickname); if (realName && realName !== "匿名" && !realName.includes("=")) newNames.push(realName); });
         
         if (newNames.length > 0) {
+            acceptDiscussionAuthors();
             const beforeCount = discState.targetNames.length;
             let added = false;
             newNames.forEach(n => {
@@ -8639,7 +8642,7 @@ function xyChoiceIds(items, raw) {
                 const urlObj = new URL(url.startsWith('http') ? url : window.location.origin + url);
                 const did = urlObj.searchParams.get('discussion_id'); const gid = urlObj.searchParams.get('group_id');
                 if(did && gid) dispatchCaptureEvent(did, gid);
-                shouldProcess = true;
+                shouldProcess = did && gid && {did,gid};
             }
         } catch(e) {}
 
@@ -8650,7 +8653,7 @@ function xyChoiceIds(items, raw) {
                 if (data.success && data.data) {
                     let list = null;
                     if (Array.isArray(data.data.list)) list = data.data.list; else if (Array.isArray(data.data.records)) list = data.data.records; else if (Array.isArray(data.data.points)) list = data.data.points; else if (Array.isArray(data.data)) list = data.data;
-                    if (list) processDiscussionList(list);
+                    if (list && shouldProcess.did === discState.discussionId && shouldProcess.gid === discState.discGroupId) processDiscussionList(list);
                 }
             } catch(e) { console.warn('[小雅] 讨论列表响应解析失败(fetch):', e); }
         }
@@ -8670,7 +8673,7 @@ function xyChoiceIds(items, raw) {
                 const urlObj = new URL(url.startsWith('http') ? url : window.location.origin + url);
                 const did = urlObj.searchParams.get('discussion_id'); const gid = urlObj.searchParams.get('group_id');
                 if(did && gid) dispatchCaptureEvent(did, gid);
-                xhr._xy_should_process = true;
+                xhr._xy_should_process = did && gid && {did,gid};
             }
         } catch(e) {}
 
@@ -8681,7 +8684,7 @@ function xyChoiceIds(items, raw) {
                 if (data.success && data.data) {
                     let list = null;
                     if (Array.isArray(data.data.list)) list = data.data.list; else if (Array.isArray(data.data.records)) list = data.data.records; else if (Array.isArray(data.data.points)) list = data.data.points; else if (Array.isArray(data.data)) list = data.data;
-                    if (list) processDiscussionList(list);
+                    if (list && xhr._xy_should_process.did === discState.discussionId && xhr._xy_should_process.gid === discState.discGroupId) processDiscussionList(list);
                 }
             } catch(e) { console.warn('[小雅] 讨论列表响应解析失败(xhr):', e); }
         });
@@ -8781,6 +8784,7 @@ function xyChoiceIds(items, raw) {
          * 不换帖、不会再触发捕获事件，加上并发守卫，不会重演旧版的全课程
          * 抓取随切帖层层叠加的套娃循环。
          */
+        discState.hasApiAuthors = false;
         discState.targetNames = [];
         discState.selectedNames.clear();
         GM_setValue('xy_target_names', JSON.stringify([]));
@@ -10428,13 +10432,15 @@ function xyChoiceIds(items, raw) {
             while (true) {
                 const meta = {};
                 const list = await fetchDiscussions(PAGE, pageIndex, did, gid, meta);
+                if (did !== discState.discussionId || gid !== discState.discGroupId) return;
                 if (!list || list.length === 0) break;
                 let newInPage = 0;
                 list.forEach(item => {
                     if (item && item.id && !seenIds.has(item.id)) { seenIds.add(item.id); newInPage++; }
                     const realName = decodeNickname(item.nickname);
-                    if (realName && realName !== "匿名" && !realName.includes("=") && !discState.targetNames.includes(realName)) {
-                        discState.targetNames.push(realName);
+                    if (realName && realName !== "匿名" && !realName.includes("=")) {
+                        acceptDiscussionAuthors();
+                        if (!discState.targetNames.includes(realName)) discState.targetNames.push(realName);
                     }
                 });
                 /* has_more=false 即接口确认已到最后一页；其余两条为兜底 */
@@ -10478,7 +10484,7 @@ function xyChoiceIds(items, raw) {
     /** 勾选名单导出：Set → Array。定向点赞/回复的目标集合唯一来源。
      * [DEEP-DOC]
      */
-    function getCheckedTargetNames() { return Array.from(discState.selectedNames); }
+    function getCheckedTargetNames() { return Array.from(discState.selectedNames).filter(n => discState.targetNames.includes(n)); }
     /**
      * 自动点赞执行器。
      *
