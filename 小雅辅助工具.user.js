@@ -4922,11 +4922,14 @@ function xyChoiceIds(items, raw) {
      * [DEEP-DOC]
      */
     let xyDirRequest = 0;
-    async function loadCourseDirectory() {
+    async function loadCourseDirectory(force = false) {
         const box = document.getElementById('xy-dir-list');
         const statusEl = document.getElementById('xy-dir-status');
         if (!box) return;
+        const course = courseGroupKey(getCourseGroupId());
+        if (!force && course && box.dataset.course === course && box.dataset.loaded === '1') return;
         const request = ++xyDirRequest;
+        box.dataset.loaded = '1';
         const panel = box.closest('#xy-view-dir');
         const search = panel.querySelector('#xy-dir-search');
         panel.querySelector('.xy-dir-tools').hidden = true;
@@ -4956,6 +4959,7 @@ function xyChoiceIds(items, raw) {
             renderCourseDirectory(tree);
         } catch (e) {
             if (request !== xyDirRequest || !box.isConnected || !isCurrentCourseGroup(requestedGroupKey)) return;
+            box.dataset.loaded = '0';
             box.innerHTML = '<div class="xy-dir-state">课程目录读取失败</div>';
             if (statusEl) statusEl.textContent = '读取失败';
             console.warn('[小雅] 课程目录读取失败:', e);
@@ -5008,7 +5012,7 @@ function xyChoiceIds(items, raw) {
                         <button type="button" class="xy-dir-link" data-dir-url="${url}" title="进入章节 · ${name}">
                             <span class="xy-dir-index">${badge}</span><span class="xy-dir-name">${name}</span>
                         </button>
-                        <button type="button" class="xy-dir-fold" aria-expanded="true" aria-label="展开或收起 ${name}">
+                        <button type="button" class="xy-dir-fold" data-unit="${escapeHtml(n._id ?? n.id ?? n.resource_id ?? name)}" aria-expanded="true" aria-label="展开或收起 ${name}">
                             <span>${count} 项</span>${dirIcon('down')}
                         </button>
                     </div>
@@ -5037,9 +5041,15 @@ function xyChoiceIds(items, raw) {
         const groups = nodes.filter(dirIsUnit).length;
         const total = countDirFiles(nodes);
         panel.querySelector('#xy-dir-status').textContent = (groups ? groups + ' 个章节  ·  ' : '') + total + ' 项资源';
+        bindDirectory(panel);
         box.innerHTML = buildDirHtml(nodes);
         panel.querySelector('.xy-dir-tools').hidden = false;
         dirFilter(panel);
+    }
+
+    const xyDirClosed = new Set();
+    function dirFoldKey(panel, button, query) {
+        return JSON.stringify([panel.querySelector('#xy-dir-list').dataset.course || '', button.dataset.unit, query]);
     }
 
     function dirFilter(panel) {
@@ -5058,7 +5068,7 @@ function xyChoiceIds(items, raw) {
                     const button = row.querySelector('.xy-dir-fold');
                     const body = row.querySelector('.xy-dir-body');
                     show = visit(body,show) || show;
-                    const expanded = button.dataset.closed !== '1' || (query && button.dataset.query !== query);
+                    const expanded = !xyDirClosed.has(dirFoldKey(panel,button,query));
                     button.setAttribute('aria-expanded',String(!!expanded));
                     body.hidden = !expanded;
                     if (show && expanded) open = true;
@@ -5080,8 +5090,9 @@ function xyChoiceIds(items, raw) {
         panel.dataset.boundDir = '1';
         const search = panel.querySelector('#xy-dir-search');
         const fold = (button,closed) => {
-            button.dataset.closed = closed ? '1' : '0';
-            button.dataset.query = search.value.trim().toLowerCase();
+            const key = dirFoldKey(panel,button,search.value.trim().toLowerCase());
+            if (closed) xyDirClosed.add(key);
+            else xyDirClosed.delete(key);
         };
         search.addEventListener('input',()=>dirFilter(panel));
         panel.querySelector('#xy-dir-fold-all').onclick = e => {
@@ -10709,16 +10720,42 @@ function xyChoiceIds(items, raw) {
      * —— 这是刻意的取舍：重启后自动展开，避免新公告被收起状态漏掉。
      * 数据到达（renderNotice）与面板重建后的补渲染都必须走这里，避免覆盖用户选择。
      */
-    function xyBoardApplyState(domPrefix) {
-        try {
-            const contentBox = document.getElementById(domPrefix + '-content');
-            if (!contentBox) return;
-            const closed = sessionStorage.getItem('xy_board_' + domPrefix) === 'closed';
-            contentBox.style.display = closed ? 'none' : 'block';
-            document.getElementById(domPrefix + '-toggle')?.setAttribute('aria-expanded', String(!closed));
-            const arrow = document.getElementById(domPrefix + '-arrow');
-            if (arrow) arrow.style.transform = closed ? 'rotate(0deg)' : 'rotate(180deg)';
-        } catch (e) { console.warn('[小雅] 公告板块状态应用失败:', e); }
+    const xyFoldMemory = new Map();
+    function xyBoardApplyState(domPrefix, next) {
+        const key = 'xy_board_' + domPrefix;
+        let closed = xyFoldMemory.get(key) || false;
+        if (typeof next === 'boolean') {
+            closed = next;
+            xyFoldMemory.set(key,closed);
+            try { sessionStorage.setItem(key,closed ? 'closed' : 'open'); } catch (_) {}
+        } else if (!xyFoldMemory.has(key)) {
+            try { closed = sessionStorage.getItem(key) === 'closed'; } catch (_) {}
+        }
+        const section = domPrefix === 'actions' || domPrefix === 'engine';
+        const body = document.getElementById(section ? 'xy-body-'+domPrefix : domPrefix+'-content');
+        const toggle = document.getElementById(section ? 'xy-hdr-'+domPrefix : domPrefix+'-toggle');
+        const arrow = document.getElementById(section ? 'xy-arr-'+domPrefix : domPrefix+'-arrow');
+        if (!body || !toggle) return;
+        body.toggleAttribute('data-xy-folded',closed);
+        body.style.display = closed ? 'none' : '';
+        toggle.setAttribute('aria-expanded',String(!closed));
+        if (arrow) arrow.style.transform = section ? (closed ? 'rotate(-90deg)' : '') : (closed ? '' : 'rotate(180deg)');
+    }
+
+    function xyBindFolds(root) {
+        bindDirectory(root.querySelector('#xy-view-dir'));
+        for (const [key,id] of [['xy-bc','xy-bc-toggle'],['xy-bc2','xy-bc2-toggle'],['actions','xy-hdr-actions'],['engine','xy-hdr-engine']]) {
+            const toggle = root.querySelector('#'+id);
+            if (!toggle) continue;
+            toggle.setAttribute('role','button');
+            toggle.setAttribute('aria-controls',key.startsWith('xy-') ? key+'-content' : 'xy-body-'+key);
+            toggle.tabIndex = 0;
+            toggle.onclick = () => xyBoardApplyState(key,toggle.getAttribute('aria-expanded') === 'true');
+            toggle.onkeydown = e => {
+                if (e.key==='Enter' || e.key===' ') { e.preventDefault(); toggle.click(); }
+            };
+            xyBoardApplyState(key);
+        }
     }
     /** 公告渲染：markdown 子集解析（标题/列表/链接/粗体）写入公告面板 innerHTML；动态链接统一 rel=noopener + target=_blank 安全属性。
      * domPrefix 为板块 DOM 前缀（xy-bc = 板块 1，xy-bc2 = 板块 2），两板块共用同一套样式。
@@ -18372,7 +18409,7 @@ var XYExport = (function (Hinote) {  'use strict';
                 }
 
                 /* 课程目录使用主面板滚动区，嵌套章节不再累加行内缩进。 */
-                #xy-view-dir [hidden] { display:none !important; }
+                #xy-super-console #xy-view-dir [hidden], #xy-super-console [data-xy-folded] { display:none !important; }
                 #xy-view-dir button { cursor:pointer; border:0; background:none; padding:0; font-size:13px; color:inherit; }
                 #xy-view-dir .xy-dir-cover {
                     position:relative; isolation:isolate; overflow:hidden; border-radius:17px;
@@ -18925,6 +18962,7 @@ var XYExport = (function (Hinote) {  'use strict';
         /* ── §3 视图渲染：纯模板函数输出完整面板 HTML/CSS ── */
         wrapper.innerHTML = xyBuildPanelTemplate();
         document.body.appendChild(wrapper);
+        xyBindFolds(wrapper);
 
         /* ── §4 会话日志回放：恢复历史终端输出 ── */
         const logBox = document.getElementById('xy-activity-log');
@@ -19113,27 +19151,6 @@ var XYExport = (function (Hinote) {  'use strict';
             });
         }
 
-        [['xy-bc','xy-bc-toggle'],['xy-bc2','xy-bc2-toggle']].forEach(([domPrefix, tid]) => {
-            const bcToggle = document.getElementById(tid);
-            const bcContent = document.getElementById(domPrefix + '-content');
-            if(bcToggle && bcContent) {
-                bcToggle.setAttribute('role','button');
-                bcToggle.tabIndex = 0;
-                bcToggle.setAttribute('aria-controls',bcContent.id);
-                bcToggle.onkeydown = e => {
-                    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); bcToggle.click(); }
-                };
-                bcToggle.onclick = () => {
-                    const isHidden = bcContent.style.display === 'none';
-                    /* 只写 sessionStorage：本会话内记住，重启浏览器自动展开（防止漏看公告） */
-                    try { sessionStorage.setItem('xy_board_' + domPrefix, isHidden ? 'open' : 'closed'); } catch (e) {}
-                    xyBoardApplyState(domPrefix);
-                };
-                /* 面板初建/重建后先应用本会话的记忆：手动收过的板块恢复收起态 */
-                xyBoardApplyState(domPrefix);
-            }
-        });
-        
         const btnQuickMute = document.getElementById('xy-btn-quick-mute');
         if(btnQuickMute) {
             btnQuickMute.onclick = () => {
@@ -19199,8 +19216,8 @@ var XYExport = (function (Hinote) {  'use strict';
         const dirDownloadBtn = document.getElementById('xy-dir-download');
         if (dirDownloadBtn) dirDownloadBtn.onclick = () => enterDownloadZone();
         const dirRefreshBtn = document.getElementById('xy-dir-refresh');
-        if (dirRefreshBtn) dirRefreshBtn.onclick = () => loadCourseDirectory();
-        bindDirectory(document.getElementById('xy-view-dir'));
+        if (dirRefreshBtn) dirRefreshBtn.onclick = () => loadCourseDirectory(true);
+
 
         const hwTabA = document.getElementById('xy-hw-tab-answer');
         if (hwTabA) hwTabA.onclick = () => { hwActiveTab = 'answer'; hwUpdateTabs(); };
@@ -19913,17 +19930,6 @@ var XYExport = (function (Hinote) {  'use strict';
         }, uiDocumentListenerOptions);
 
         
-        const bindSection = (hdrId, bodyId, arrId) => {
-            const hdr = document.getElementById(hdrId), bd = document.getElementById(bodyId), arr = document.getElementById(arrId);
-            if (!hdr || !bd) return;
-            hdr.onclick = () => {
-                if (bd.style.display === 'none') { bd.style.display = ''; arr.style.transform = 'rotate(0deg)'; }
-                else { bd.style.display = 'none'; arr.style.transform = 'rotate(-90deg)'; }
-            };
-        };
-        bindSection('xy-hdr-actions', 'xy-body-actions', 'xy-arr-actions');
-        bindSection('xy-hdr-engine', 'xy-body-engine', 'xy-arr-engine');
-
         const themeBtn = document.getElementById('xy-theme-toggle');
         if (themeBtn) themeBtn.onclick = () => {
             
