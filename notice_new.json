@@ -7,5 +7,6 @@
     "支持核对答案，修复抽题和组合题重复。",
     "导出题库新增 Markdown 格式。",
     "安装脚本：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js"
-  ]
+  ],
+  "version": "3.7.6.11"
 }
