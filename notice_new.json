@@ -4,7 +4,7 @@
   "title": "3.7.6.11 · 作业与导出",
   "updatedAt": "2026-12-15",
   "items": [
-    "支持核对答案，修复抽题和组合题重复。",
+    "支持逐题预览与修改，修复抽题和组合题重复。",
     "导出题库新增 Markdown 格式。",
     "安装脚本：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js"
   ],

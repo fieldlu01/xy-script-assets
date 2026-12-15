@@ -57,7 +57,7 @@
 'use strict';
 // 只在脚本内部分享当前试卷的匹配结果，避免向页面暴露整库。
 let xyReadMatches = () => new Map();
-let xyReviewMatches = () => {};
+
 let xyMountBank = () => {};
 function xyPaperRoute(url) {
     const u = new URL(url, window.location.origin);
@@ -10682,7 +10682,7 @@ function xyChoiceIds(items, raw) {
     const EMBEDDED_NOTICE = {
         "title": "3.7.6.11 · 作业与导出",
         "items": [
-            "支持核对答案，修复抽题和组合题重复。",
+            "支持逐题预览与修改，修复抽题和组合题重复。",
             "导出题库新增 Markdown 格式。",
             "安装脚本：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js"
         ]
@@ -16932,20 +16932,6 @@ var XYExport = (function (Hinote) {  'use strict';
         return items;
     }
 
-    xyReviewMatches = function () {
-        if (!hwCurrentUrlMatches()) return showToast('当前作业已变化，请重新取答案','warning');
-        const input = document.getElementById('xy-hw-ai-input');
-        const lines = xyExpCollect().filter(it => [1,2,4,5,6].includes(it.type) && it.reference)
-            .map(it => it.index + ' => ' + it.reference);
-        if (!input || !lines.length) return showToast('暂无可核对的答案，请先取答案','warning');
-        if (input.value.trim() && !window.confirm('替换当前编辑框中的内容？不会保存或交卷。')) return;
-        input.value = lines.join('\n');
-        input.dataset.xyReview = input.value;
-        input.dispatchEvent(new Event('input',{bubbles:true}));
-        input.focus();
-        showToast('已载入 ' + lines.length + ' 题，核对后再保存','success');
-    };
-
     /** 段序列 → 图片来源列表（保序去重）。 */
     function xyExpSegSrcs(segs) {
         const out = [];
@@ -20180,8 +20166,7 @@ var XYExport = (function (Hinote) {  'use strict';
                 if (meter) meter.style.display = 'none';
                 const status = document.getElementById('xys-block-status');
                 if (status) status.textContent = '已切换作业，请重新查询。';
-                const input = document.getElementById('xy-hw-ai-input');
-                if (input && input.value === input.dataset.xyReview) input.value = '';
+                document.getElementById('xys-preview')?.resetDraft?.();
                 hwResetState('页面路由已离开当前作业任务');
             }
         }, 80);
@@ -22018,7 +22003,7 @@ function buildPlatformAnswer(q, raw) {
                 statusBox.innerHTML = '<b>已找到 ' + matched + '/' + S.questions.length + ' 题题库</b><div style="color:#64748b;font-size:11.5px;margin-top:2px">点「填写」写进去，剩下 ' + (S.questions.length - matched) + ' 题请你手动补</div>';
             }
         } else {
-            statusBox.innerHTML = '<b>打开作业页，点「获取答案」</b><div style="color:#64748b;font-size:11.5px;margin-top:2px">我会先看看这套题有没有现成答案</div>';
+            statusBox.innerHTML = '<b>打开作业页，点「获获取答案」</b><div style="color:#64748b;font-size:11.5px;margin-top:2px">我会先看看这套题有没有现成答案</div>';
         }
     }
 
@@ -22154,7 +22139,7 @@ function buildPlatformAnswer(q, raw) {
         overlay.querySelector('#xys-c-auto').checked = cfg.autoContribute !== false;
         overlay.querySelector('#xys-c-scanhours').value = cfg.autoScanHours || 6;
         overlay.querySelector('#xys-c-cancel').onclick = function () { document.body.removeChild(overlay); };
-        overlay.querySelector('#xys-tool-export').onclick = doExport;
+        overlay.querySelector('#xys-tool-export').onclick = () => doExport();
         overlay.querySelector('#xys-tool-import').onclick = doImport;
         overlay.querySelector('#xys-tool-batch').onclick = function () {
             document.body.removeChild(overlay);
@@ -23141,7 +23126,7 @@ function buildPlatformAnswer(q, raw) {
         var card = el('div');
         card.style.cssText = 'background:#0f172a;color:#e2e8f0;border-radius:12px;width:760px;max-width:94vw;max-height:82vh;display:flex;flex-direction:column;overflow:hidden;border:1px solid #1e293b;font:13px/1.6 "Microsoft YaHei",system-ui';
         card.innerHTML = '<div style="display:flex;align-items:center;gap:8px;padding:12px 14px;background:#111c33">' +
-            '<b style="flex:0 0 auto">题库</b>' +
+            '<b style="flex:0 0 auto">题库匹配</b>' +
             '<span id="xys-bank-count" style="color:#93c5fd"></span>' +
             '<input id="xys-bank-q" placeholder="搜索题干 / 答案 / 类型" style="flex:1;padding:6px 10px;border-radius:8px;border:1px solid #334155;background:#0b1220;color:#e2e8f0;outline:none" />' +
             '<button id="xys-bank-close" style="background:#1e293b;color:#e2e8f0;border:none;border-radius:8px;padding:6px 12px;cursor:pointer">关闭</button>' +
@@ -23275,10 +23260,21 @@ function buildPlatformAnswer(q, raw) {
         return result;
     }
 
-    async function doWrite() {
+    async function fillReviewed(draft, edits) {
+        if (draft.key !== idsFromUrl(window.location.href).key) throw new Error('作业已切换，请重新获取答案');
+        const signature = paper => JSON.stringify([paper.key,paper.paperId,paper.recordId,
+            paper.questions.map(q => [q.id,q.type,q.title,(q.answer_items || []).map(a => [a.id,a.value])])]);
+        await doPull();
+        if (signature(S) !== signature(draft)) throw new Error('答卷或题目已变化，请重新获取答案');
+        S.answers = {...draft.answers};
+        S.raws = {...draft.raws};
+        return doWrite(edits);
+    }
+
+    async function doWrite(edits = new Map()) {
         const session = S;
         assertCurrent(session);
-        if (!S.questions.length) throw new Error('还没读到题目，先点「取答案」');
+        if (!S.questions.length) throw new Error('还没读到题目，先点「获取答案」');
         if (!S.recordId) throw new Error('没有答题记录 id，无法写入；请先在该作业页进入答题并保存一次');
         var qs = S.questions.filter(function (q) { return S.answers[q.id]; });
         if (!qs.length) throw new Error('这套题还没有可写入的答案');
@@ -23299,20 +23295,22 @@ function buildPlatformAnswer(q, raw) {
                 try {
                     try {
                         assertCurrent(session);
-                        await writeOne(q, session.answers[q.id]);
+                        await writeOne(q, edits.get(q.id) || session.answers[q.id]);
                     } catch (e0) {
                         if (!/network|timeout|HTTP 5|Failed|fetch/i.test(String(e0 && e0.message))) throw e0;
                         await sleep(400);
                         if (fatal) return;
                         assertCurrent(session);
-                        await writeOne(q, session.answers[q.id]);
+                        await writeOne(q, edits.get(q.id) || session.answers[q.id]);
                     }
                     assertCurrent(session);
                     ok++;
-                    var k = bankKey(q);
-                    if (bank[k]) { bank[k].src = 'verified'; bank[k].ts = Date.now(); saveBankSoon(); }
-                    if (syncEnabled() && S.raws[q.id] !== undefined && !pendingUpload.some(function (p) { return p.key === k; })) {
-                        pendingUpload.push({ key: k, type: q.type, q: questionText(q).slice(0, 80), raw: S.raws[q.id] });
+                    if (!edits.has(q.id)) {
+                        var k = bankKey(q);
+                        if (bank[k]) { bank[k].src = 'verified'; bank[k].ts = Date.now(); saveBankSoon(); }
+                        if (syncEnabled() && S.raws[q.id] !== undefined && !pendingUpload.some(function (p) { return p.key === k; })) {
+                            pendingUpload.push({ key: k, type: q.type, q: questionText(q).slice(0, 80), raw: S.raws[q.id] });
+                        }
                     }
                 } catch (e) {
                     bad++;
@@ -23361,7 +23359,7 @@ function buildPlatformAnswer(q, raw) {
             }
         }
         const count = Object.keys(entries).length;
-        if (!count) { xysToast('没有可备份的题库记录，请先取答案','warning'); return; }
+        if (!count) { xysToast('没有可备份的题库记录，请先获取答案','warning'); return; }
         const payload = JSON.stringify({version:1,exportedAt:new Date().toISOString(),bank:entries},null,2);
         const blob = new Blob([payload],{type:'application/json;charset=utf-8'});
         const link = document.createElement('a');
@@ -23384,16 +23382,26 @@ function buildPlatformAnswer(q, raw) {
                 try {
                     var obj = JSON.parse(String(reader.result));
                     var incoming = obj && obj.bank ? obj.bank : obj;
+                    if (!incoming || typeof incoming !== 'object' || Array.isArray(incoming) ||
+                        !Object.keys(incoming).length || Object.entries(incoming).some(([key,item]) =>
+                            !key || key in Object.prototype || !item || item.raw == null ||
+                            !(typeof item.raw === 'string' || Array.isArray(item.raw)) ||
+                            (item.order != null && !Array.isArray(item.order)))) {
+                        throw new Error('题库文件为空或记录格式不正确');
+                    }
                     var n = 0;
                     Object.keys(incoming || {}).forEach(function (k) {
                         if (!bank[k]) { bank[k] = incoming[k]; n++; }
                     });
                     if (!CLOUD_ONLY) GM_setValue(BANK_KEY, bank);
+                    xysToast('当前页面新增 ' + n + ' 条，刷新后清除','success');
                     log('导入完成，新增 ' + n + ' 条，题库共 ' + Object.keys(bank).length + ' 条', 'ok');
                 } catch (e) {
+                    xysToast('导入失败，请检查 JSON 文件','error');
                     log('导入失败：' + e.message, 'err');
                 }
             };
+            reader.onerror = () => xysToast('无法读取题库文件','error');
             reader.readAsText(f, 'utf-8');
         };
         input.click();
@@ -23522,8 +23530,8 @@ function buildPlatformAnswer(q, raw) {
         var head = document.createElement('div');
         head.style.cssText = 'display:flex;align-items:center;gap:8px;margin-bottom:7px;';
         head.innerHTML = '<span style="width:6px;height:6px;border-radius:50%;background:#10b981;box-shadow:0 0 8px #10b981;flex:none"></span>' +
-            '<b style="font-size:11.5px;color:#34d399;">题库</b>' +
-            '<span style="font-size:10px;color:#94a3b8;">先查询，再填写</span>';
+            '<b style="font-size:11.5px;color:#34d399;">题库匹配</b>' +
+            '<span style="font-size:10px;color:#94a3b8;">填入会保存，不会交卷</span>';
 
         var info = document.createElement('div');
         info.id = 'xys-block-status';
@@ -23541,11 +23549,13 @@ function buildPlatformAnswer(q, raw) {
         var b1 = document.createElement('button');
         b1.className = 'xy-action-btn';
         b1.id = 'xys-host-get';
-        b1.textContent = '取答案';
+        b1.textContent = '获取答案';
         b1.style.cssText = 'flex:1;min-height:34px;font-size:12px;background:rgba(16,185,129,.16);border-color:rgba(16,185,129,.45);color:#34d399;font-weight:600;';
         b1.onclick = async function () {
+            if (fields.some(f => f.changed()) && !window.confirm('重新获取会清除预览修改，继续吗？')) return;
+            preview.resetDraft();
             try {
-                b1.disabled = b2.disabled = review.disabled = backup.disabled = true;
+                b1.disabled = b2.disabled = review.disabled = preview.inert = true;
                 meter.style.display = 'none';
                 b1.textContent = '查询中…';
                 await doPull();
@@ -23556,10 +23566,11 @@ function buildPlatformAnswer(q, raw) {
                 var st = await fetchTaskState(ids0.groupId, ids0.nodeId);
                 if (ids0.key !== idsFromUrl(window.location.href).key) throw new Error('作业已切换，请重新查询');
                 var locked = !!(st && (st.submitted || (st.expired && !st.allowAfter)));
+                if (n) draft = S;
                 meter.max = total || 1;
                 meter.value = n;
                 meter.style.display = 'block';
-                var cnt = n + '/' + total + ' 题';
+                var cnt = n + '/' + total + ' 题 · ' + Math.round(100*n/(total||1)) + '%';
                 if (locked) {
                     info.innerHTML = '命中 ' + cnt;
                     setHostStatus('命中 ' + cnt);
@@ -23568,7 +23579,7 @@ function buildPlatformAnswer(q, raw) {
                     info.innerHTML = '命中 ' + cnt;
                     setHostStatus('命中 ' + cnt);
                     log('命中 ' + cnt, 'ok');
-                    xysToast('命中 ' + cnt + ' · 可点「填写」', 'success');
+                    xysToast('命中 ' + cnt + ' · 可预览或一键填入', 'success');
                 } else {
                     info.innerHTML = '暂无答案，可自己作答';
                     setHostStatus('暂无答案');
@@ -23578,22 +23589,22 @@ function buildPlatformAnswer(q, raw) {
             } catch (e) {
                 info.textContent = humanErr(e);
                 setHostStatus(humanErr(e));
-                log('取答案失败 · ' + humanErr(e), 'err');
-                xysToast('取答案失败 · ' + humanErr(e), 'error');
+                log('获取答案失败 · ' + humanErr(e), 'err');
+                xysToast('获取答案失败 · ' + humanErr(e), 'error');
             } finally {
-                b1.disabled = b2.disabled = review.disabled = backup.disabled = false;
-                b1.textContent = '取答案';
+                b1.disabled = b2.disabled = review.disabled = preview.inert = false;
+                b1.textContent = '获取答案';
             }
         };
 
         var b2 = document.createElement('button');
         b2.className = 'xy-action-btn';
         b2.id = 'xys-host-fill';
-        b2.textContent = '填写';
+        b2.textContent = '一键填入';
         b2.style.cssText = 'flex:1.2;min-height:34px;font-size:12px;background:linear-gradient(135deg,#10b981,#059669);border-color:transparent;color:#fff;font-weight:700;';
         b2.onclick = async function () {
             try {
-                b1.disabled = b2.disabled = review.disabled = backup.disabled = true;
+                b1.disabled = b2.disabled = review.disabled = preview.inert = true;
                 b2.textContent = '写入中…';
                 var ids1 = idsFromUrl(window.location.href);
                 var st1 = await fetchTaskState(ids1.groupId, ids1.nodeId);
@@ -23604,7 +23615,19 @@ function buildPlatformAnswer(q, raw) {
                     xysToast('这套已提交或已截止 · 不能再写入', 'warning');
                     return;
                 }
-                const {ok,bad} = await doOneClickFill();
+                const edits = new Map();
+                for (const f of fields) {
+                    if (!f.changed()) continue;
+                    const value = buildPlatformAnswer(f.q,f.read());
+                    if (!value) {
+                        preview.inert = false;
+                        togglePreview(true);
+                        f.input.focus();
+                        throw new Error('第 ' + f.no + ' 题答案格式有误，请检查后再填入');
+                    }
+                    edits.set(f.q.id,value);
+                }
+                const {ok,bad} = draft ? await fillReviewed(draft,edits) : await doOneClickFill();
                 const summary = ok || bad ? '已写入 ' + ok + ' 题' + (bad ? '，失败 ' + bad + ' 题' : '') : '暂无可填答案';
                 info.textContent = summary;
                 setHostStatus(summary);
@@ -23614,8 +23637,8 @@ function buildPlatformAnswer(q, raw) {
                 log('填写失败 · ' + humanErr(e), 'err');
                 xysToast('填写失败 · ' + humanErr(e), 'error');
             } finally {
-                b1.disabled = b2.disabled = review.disabled = backup.disabled = false;
-                b2.textContent = '填写';
+                b1.disabled = b2.disabled = review.disabled = preview.inert = false;
+                b2.textContent = '一键填入';
             }
         };
 
@@ -23630,20 +23653,94 @@ function buildPlatformAnswer(q, raw) {
         review.className = 'xy-action-btn';
         review.type = 'button';
         review.id = 'xys-host-review';
-        review.textContent = '核对答案';
-        review.title = '将已匹配的答案放入编辑框，不写入平台';
         review.style.cssText = 'flex:1.2;color:var(--xy-ink);background:var(--xy-soft);';
-        review.onclick = () => xyReviewMatches();
         row.insertBefore(review,b2);
+        const preview = document.createElement('div');
+        preview.id = 'xys-preview';
+        preview.style.cssText = 'max-height:36vh;overflow:auto;overflow-wrap:anywhere;color:var(--xy-ink);font-size:12px';
+        review.setAttribute('aria-controls',preview.id);
+        wrap.appendChild(preview);
+        let draft = null, fields = [];
+        function togglePreview(open) {
+            preview.hidden = !open;
+            review.textContent = open ? '收起预览' : '预览答案';
+            review.setAttribute('aria-expanded',String(open));
+        }
+        preview.resetDraft = () => {
+            draft = null;
+            fields = [];
+            preview.replaceChildren();
+            togglePreview(false);
+            meter.style.display = 'none';
+        };
+        preview.resetDraft();
+        review.onclick = () => {
+            if (!draft || draft.key !== idsFromUrl(window.location.href).key)
+                return xysToast('请先获取当前作业的答案','warning');
+            if (preview.childElementCount) return togglePreview(preview.hidden);
+            const hint = document.createElement('p');
+            hint.textContent = '修改仅用于本次填入。未匹配的题会跳过。';
+            preview.appendChild(hint);
+            draft.questions.forEach((q,i) => {
+                const card = document.createElement('div');
+                card.style.cssText = 'padding:10px 0;border-top:1px solid #94a3b844;white-space:pre-wrap;line-height:1.6';
+                card.textContent = (i+1) + '. ' + questionText(q);
+                preview.appendChild(card);
+                if (!draft.answers[q.id]) return card.append('\n未匹配');
+                const raw = draft.raws[q.id];
+                const values = q.type === 4 && Array.isArray(raw) ? raw :
+                    [q.type === 6 ? richToParagraphs(String(raw)) : hostAnswerText(q,raw)];
+                const inputs = values.map((v,j) => {
+                    const label = document.createElement('label');
+                    label.style.display = 'block';
+                    label.textContent = q.type === 4 ? '第 '+(j+1)+' 空' : q.type === 12 ? '排序（如 B,A,C）' :
+                        q.type === 2 ? '多选（如 A,C）' : q.type === 6 ? '答案' : '选项字母';
+                    const input = document.createElement('textarea');
+                    input.rows = [4,6].includes(q.type) ? 3 : 1;
+                    input.style.cssText = 'display:block;width:100%;box-sizing:border-box;resize:vertical;padding:6px;border:1px solid #94a3b866;border-radius:6px;color:var(--xy-ink);background:var(--xy-soft);font:inherit';
+                    input.defaultValue = String(v);
+                    label.appendChild(input);
+                    card.appendChild(label);
+                    return input;
+                });
+                const changed = () => inputs.some(t => t.value !== t.defaultValue);
+                const reset = document.createElement('button');
+                reset.type = 'button';
+                reset.className = 'xy-mini-btn';
+                reset.textContent = '恢复匹配答案';
+                reset.hidden = true;
+                card.oninput = () => reset.hidden = !changed();
+                reset.onclick = () => { inputs.forEach(t => t.value = t.defaultValue); reset.hidden = true; };
+                card.appendChild(reset);
+                fields.push({q,no:i+1,input:inputs[0],changed,read:() => q.type === 4 ? inputs.map(t=>t.value) : inputs[0].value});
+            });
+            togglePreview(true);
+        };
 
-        const backup = document.createElement('button');
-        backup.type = 'button';
-        backup.className = 'xy-mini-btn';
-        backup.style.cssText = 'margin-left:auto;padding:4px 8px;font-size:11px;color:var(--xy-mint);background:transparent;';
-        backup.textContent = '备份 JSON';
-        backup.title = '仅备份当前作业已匹配的答案，完整题目请使用下方导出题库';
-        backup.onclick = () => doExport(true);
-        head.appendChild(backup);
+        const manage = document.createElement('button');
+        manage.type = 'button';
+        manage.className = 'xy-mini-btn';
+        manage.style.cssText = 'margin-left:auto;color:var(--xy-mint);padding:4px 8px';
+        manage.textContent = '题库管理';
+        manage.setAttribute('aria-expanded','false');
+        const tools = document.createElement('div');
+        tools.style.cssText = 'display:none;flex-wrap:wrap;gap:6px;margin-bottom:8px';
+        manage.onclick = () => {
+            const open = tools.style.display === 'none';
+            tools.style.display = open ? 'flex' : 'none';
+            manage.setAttribute('aria-expanded',String(open));
+        };
+        for (const [title,action] of [['导入 JSON',()=>doImport()],['导出当前匹配',()=>doExport(true)],['导出全部缓存',()=>doExport()]]) {
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.className = 'xy-mini-btn';
+            btn.style.cssText = 'padding:5px 8px;white-space:nowrap;flex:none';
+            btn.textContent = title;
+            btn.onclick = action;
+            tools.appendChild(btn);
+        }
+        head.appendChild(manage);
+        wrap.insertBefore(tools,info);
         pane.insertBefore(wrap, pane.firstChild);
 
         // 段落顺序：题库 → AI 作答 → 粘贴
@@ -23771,7 +23868,7 @@ function buildPlatformAnswer(q, raw) {
         } else {
             buildPanel();   // 兜底：宿主作业区没渲染时才显示独立面板
         }
-        log('助手已就绪 · 打开作业页后点「取答案」', 'dim');
+        log('助手已就绪 · 打开作业页后点「获取答案」', 'dim');
         startSafetyWatch();
         installSubmitHook();
         startAutoScan();

@@ -5,7 +5,7 @@ const vm = require('node:vm');
 const src = fs.readFileSync(require.resolve('../小雅辅助工具.user.js'),'utf8').replaceAll('\r','');
 const names = ('xyPaperRoute xyVisiblePaper xyChoiceIds hwSortAnswerItems hwParseAiBlocks hwBuildAnswerPayload '+
     'hashStr canonicalContent optionOrder localRaw buildPlatformAnswer idsFromUrl flattenQuestions '+
-    'assertCurrent doPull writeOne doWrite doOneClickFill matchFromBank hwBuildMatchingPayload xyAiNormalizeAnswer hwAcceptResponse hwCurrentUrlMatches hwExtractRecordId applyStudentAnswer').split(' ');
+    'assertCurrent fillReviewed doPull writeOne doWrite doOneClickFill matchFromBank hwBuildMatchingPayload xyAiNormalizeAnswer hwAcceptResponse hwCurrentUrlMatches hwExtractRecordId applyStudentAnswer').split(' ');
 const code = names.map(name => {
     const m = src.match(new RegExp('^( *)(?:async )?function '+name+'\\(', 'm'));
     assert.ok(m,name);
@@ -131,4 +131,18 @@ test('匹配题完整映射，漏项或无效项不写入',()=>{
     assert.deepEqual(copy(c.hwBuildAnswerPayload(q,'A:a,b | B:b')),[{11:'21,22',12:'22'}]);
     assert.equal(c.hwBuildAnswerPayload(q,'A:a'),null);
     assert.equal(c.hwBuildAnswerPayload(q,'A:a | B:z'),null);
+});
+test('预览修改优先，原题库答案不变，答卷变化时停止写入',async()=>{
+    const c=setup();
+    c.bank={11:{raw:'A'},23:{raw:'AC'}};
+    await c.doPull();
+    await c.matchFromBank();
+    const draft=c.S;
+    await c.fillReviewed(draft,new Map([[11,[2]]]));
+    assert.deepEqual(c.writes.map(w=>w.answer),[[2],[1,3]]);
+    assert.equal(c.bank[11].raw,'A');
+    assert.equal(c.bank[11].src,undefined);
+    c.loadStudentPaper=async()=>({answer_record:{id:79,sampling_questions:'11,23'}});
+    await assert.rejects(c.fillReviewed(draft,new Map()),/答卷或题目/);
+    assert.equal(c.writes.length,2);
 });

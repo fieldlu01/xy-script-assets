@@ -15,6 +15,11 @@ const html=`<meta charset=utf-8><style>body{margin:0}button{font:inherit}#xy-sup
 let light=false,T=(a,b)=>light?b:a,SCRIPT_LABEL='${src.match(/@version\s+([\d.]+)/)[1]}' ,DL_SVG=new Proxy({},{get:()=>'<svg width="14" height="14"></svg>'}),guardState={},discState={},playState={},settingsState={},hostInjected=false,xyExpCfg={scope:{q:true,mine:true,std:true},fontPt:12,fmtNormal:'docx'};
 ${functions}
 ${printing}
+let saved='';
+const S={key:'x',questions:[{id:7,type:1}],raws:{7:'A'},answers:{7:[1]}};
+const doPull=()=>{},matchFromBank=()=>{},idsFromUrl=()=>({key:'x'}),fetchTaskState=()=>({}),
+setHostStatus=()=>{},log=()=>{},xysToast=()=>{},questionText=()=>'测试题 A.北京 B.上海',hostAnswerText=()=>'A',
+buildPlatformAnswer=(q,v)=>v,fillReviewed=(d,m)=>{saved=m.get(7);return {ok:1,bad:0}};
 const xyDirClosed=new Set(),xyFoldMemory=new Map();
 const hwPaperInfo={title:"练习",description:[]};
 let opened='';
@@ -24,6 +29,20 @@ const get=id=>document.getElementById(id), root=get('xy-super-console'),errors=[
 for(const theme of ['dark','light']){
  light=theme==='light'; root.className=light?'xy-theme-light':'';
  root.innerHTML=xyBuildPanelTemplate();injectIntoHost();xyExpSyncUI();
+ get('xys-block').querySelector('button').click();
+ const manual=get('xy-hw-ai-input');
+ manual.value='独立草稿';
+ await get('xys-host-get').onclick();
+ const review=get('xys-host-review');
+ review.click();
+ const field=get('xys-preview').querySelector('textarea');
+ if(field.value!=='A')throw Error('missing match');
+ field.value='B';field.dispatchEvent(new Event('input',{bubbles:true}));
+ review.click();review.click();
+ await get('xys-host-fill').onclick();
+ if(saved!=='B'||manual.value!=='独立草稿')throw Error('edit lost');
+ get('xys-preview').querySelector('button').click();
+ if(field.value!=='A')throw Error('reset failed');
  get('xy-theme-toggle').textContent=light?'☀️':'🌙';
  if(get('xy-home-open').textContent.trim()!=='🏠')throw Error('home icon');
  get('xy-seg-zone').textContent='课程学习区';
