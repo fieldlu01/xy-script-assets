@@ -1,7 +1,7 @@
 {
   "board": "xy-bc",
   "cacheKey": "xy_notice_cache",
-  "title": "3.7.6.11 · 作业与导出",
+  "title": "3.7.6.11 2026-12-16发布 · 重大bug更新修复",
   "updatedAt": "2026-12-15",
   "items": [
     "支持逐题预览与修改，修复抽题和组合题重复。",
