@@ -1,7 +1,7 @@
 {
   "board": "xy-bc",
   "cacheKey": "xy_notice_cache",
-  "title": "3.7.6.11 2026-12-16发布 · 重大bug更新修复，请立即更新",
+  "title": "3.7.6.11 12-16发布 · 重大bug修复，请立即更新",
   "updatedAt": "2026-12-16",
   "items": [
     "发现修复重大BUG",
