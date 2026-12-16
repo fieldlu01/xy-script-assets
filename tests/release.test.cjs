@@ -20,3 +20,38 @@ test('脚本版本、安装链接、文档及双栏公告一致',()=>{
         assert.deepEqual(JSON.parse(embedded),{title:board.title,items:board.items},file);
     }
 });
+
+test('兼容模式和脚本头使用相同版本',()=>{
+    assert.equal(script.match(/var SCRIPT_VERSION = '([^']+)'/)[1],latest.version);
+});
+
+test('更新检查恢复缓存提示，拒绝异常响应，超时后可重试',()=>{
+    const vm=require('node:vm');
+    let request, saved;
+    const ctx={
+        SCRIPT_VERSION:latest.version,SCRIPT_IS_BETA:false,SCRIPT_UPDATE:{infoURL:'test'},
+        xyUpdateCacheRead:()=>({info:{version:'3.7.6.12'}}),
+        xyUpdateCacheWrite:info=>saved=info, GM_setValue(){},
+        GM_xmlhttpRequest:r=>request=r,xyUpdateHeaderButton(){},xyUpdateRenderModal(){}
+    };
+    vm.runInNewContext(script.slice(script.indexOf('function compareVersion('),script.indexOf('function xyCloseUpdateModal('))+
+        script.slice(script.indexOf('function xyUpdateCheck('),script.indexOf('function xyUpdateAutoCheck('))+
+        'this.state=xyUpdateState;',ctx);
+    assert.equal(ctx.state.hasNew,true);
+    for(const [status,version] of [[500,'9.0'],[200,'bad'],[200,null]]){
+        ctx.xyUpdateCheck(true);
+        request.onload({status,responseText:JSON.stringify({version})});
+        assert.ok(ctx.state.error);
+        assert.equal(saved,undefined);
+    }
+    ctx.xyUpdateCheck(true);
+    request.ontimeout();
+    assert.equal(ctx.state.isChecking,false);
+    for(const [version,newer] of [['3.7.6.9',false],[latest.version,false],['3.7.6.12',true]]){
+        ctx.xyUpdateCheck(true);
+        request.onload({status:200,responseText:'\uFEFF'+JSON.stringify({version})});
+        assert.equal(ctx.state.error,'');
+        assert.equal(ctx.state.hasNew,newer);
+        assert.equal(saved.version,version);
+    }
+});

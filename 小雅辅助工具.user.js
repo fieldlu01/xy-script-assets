@@ -152,7 +152,7 @@ function xyChoiceIds(items, raw) {
         } catch (e) { return; }
 
         var PREFIX = 'xygm:';
-        var SCRIPT_VERSION = '3.7.6.8';
+        var SCRIPT_VERSION = '3.7.6.11';
 
         function gmRead(key) {
             try {
@@ -669,6 +669,7 @@ function xyChoiceIds(items, raw) {
         const box = xyUpdateCacheRead();
         if (!box || !box.info) return;
         xyUpdateState.info = box.info;
+        xyUpdateState.hasNew = !SCRIPT_IS_BETA && compareVersion(box.info.version, SCRIPT_VERSION) > 0;
         xyUpdateState.fromCache = true;
         xyUpdateState.cachedAt = Number(box.savedAt) || 0;
     })();
@@ -744,7 +745,9 @@ function xyChoiceIds(items, raw) {
         const info = xyUpdateState.info || {};
         const latest = info.version || '-';
         const hasInfo = !!info.version;
-        const hasNew = hasInfo && compareVersion(latest, current) > 0;
+        const hasNew = !SCRIPT_IS_BETA && hasInfo && compareVersion(latest, current) > 0;
+        const canInstall = hasNew && !xyUpdateState.isChecking && !xyUpdateState.error;
+        const installLabel = xyUpdateState.isChecking ? '检查中' : xyUpdateState.error ? '暂不可用' : !hasInfo ? '尚未检查' : hasNew ? '安装更新' : '已是最新';
         const statusText = xyUpdateState.isChecking
             ? '正在检查更新'
             : (xyUpdateState.error ? `检查失败：${escapeHtml(xyUpdateState.error)}` : (hasInfo ? (hasNew ? `发现新版本 ${escapeHtml(latest)}` : '当前已是最新版本') : '尚未检查'));
@@ -786,7 +789,7 @@ function xyChoiceIds(items, raw) {
                 </div>` : ''}
                 <div style="display: flex; gap: 10px; justify-content: flex-end; flex-wrap: wrap;">
                     <button id="xy-upd-check" style="padding: 10px 20px; border: 1px solid ${T('rgba(129,140,248,0.3)', '#c7d2fe')}; background: ${T('rgba(129,140,248,0.1)', '#eef2ff')}; color: ${T('#a5b4fc', '#4f46e5')}; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-family: inherit;" ${xyUpdateState.isChecking ? 'disabled' : ''}>${xyUpdateState.isChecking ? '检查中' : '↻ 重新检查'}</button>
-                    <button id="xy-upd-open" data-url="${escapeHtml(downloadURL)}" data-mode="${escapeHtml(links.install.openIn)}" style="padding: 10px 20px; border: none; background: linear-gradient(135deg, #818cf8, #6366f1); color: white; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(99,102,241,0.25); transition: all 0.2s; font-family: inherit;" ${hasNew ? '' : 'disabled'}>${hasNew ? '安装更新' : '已是最新'}</button>
+                    <button id="xy-upd-open" data-url="${escapeHtml(downloadURL)}" data-mode="${escapeHtml(links.install.openIn)}" style="padding: 10px 20px; border: none; background: linear-gradient(135deg, #818cf8, #6366f1); color: white; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 12px rgba(99,102,241,0.25); transition: all 0.2s; font-family: inherit;" ${canInstall ? '' : 'disabled'}>${installLabel}</button>
                     <button id="xy-upd-log" data-url="${escapeHtml(changelogURL)}" data-mode="${escapeHtml(links.release.openIn)}" style="padding: 10px 20px; border: 1px solid ${T('rgba(71,85,105,0.3)', '#e2e8f0')}; background: ${T('rgba(30,41,59,0.4)', '#ffffff')}; color: ${T('#cbd5e1', '#475569')}; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: all 0.2s; font-family: inherit;">查看发布页</button>
                 </div>
             </div>`;
@@ -828,7 +831,7 @@ function xyChoiceIds(items, raw) {
         modal.addEventListener('click', (e) => { if (e.target === modal) xyCloseUpdateModal(); });
         requestAnimationFrame(() => { modal.style.opacity = '1'; });
         xyUpdateRenderModal();
-        if (!xyUpdateState.isLoaded && !xyUpdateState.isChecking) xyUpdateCheck(false);
+        xyUpdateCheck(true);
     }
     /**
      * 版本检查执行器：GM_xmlhttpRequest 跨域拉取 Gitee 版本清单。
@@ -841,7 +844,7 @@ function xyChoiceIds(items, raw) {
      *     （xy_update_notified_{version} 键保证同版本只 toast 一次）；
      *   - finally 无论成败都复位 isChecking 并刷新按钮与弹窗 UI。
      *
-     * @param {boolean} [manual=false] - 手动触发标记：true 时发现新版必弹提示；
+     * @param {boolean} [manual=false] - 手动触发标记：true 时由弹窗展示结果；
      *                                   false 仅首次提示且受去重键约束
      * [DEEP-DOC]
      */
@@ -872,8 +875,9 @@ function xyChoiceIds(items, raw) {
                 timeout: 12000,
                 onload: (resp) => {
                     try {
-                        const info = JSON.parse(resp.responseText);
-                        if (!info.version) throw new Error('更新清单缺少 version 字段');
+                        if (resp.status < 200 || resp.status >= 300) throw new Error('HTTP ' + resp.status);
+                        const info = JSON.parse(resp.responseText.replace(/^\uFEFF/, ''));
+                        if (!info || typeof info.version !== 'string' || !/^\d+(?:\.\d+)*$/.test(info.version)) throw new Error('更新清单版本号无效');
                         const hasNew = compareVersion(info.version, SCRIPT_VERSION) > 0;
                         xyUpdateState.info = info;
                         xyUpdateState.isLoaded = true;
@@ -19001,6 +19005,7 @@ var XYExport = (function (Hinote) {  'use strict';
         const uiDocumentListenerOptions = ctx.listenerOptions;
 
         const updateBtn = document.getElementById('xy-seg-update');
+        xyUpdateHeaderButton();
         if (updateBtn) updateBtn.onclick = (e) => { e.stopPropagation(); xyShowUpdateModal(); };
 
         const overviewOpenBtn = document.getElementById('xy-overview-open');
