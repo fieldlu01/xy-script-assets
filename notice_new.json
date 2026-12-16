@@ -1,11 +1,10 @@
 {
   "board": "xy-bc",
   "cacheKey": "xy_notice_cache",
-  "title": "3.7.6.11 2026-12-16发布 · 重大bug更新修复",
-  "updatedAt": "2026-12-15",
+  "title": "3.7.6.11 2026-12-16发布 · 重大bug更新修复，请立即更新",
+  "updatedAt": "2026-12-16",
   "items": [
-    "支持逐题预览与修改，修复抽题和组合题重复。",
-    "导出题库新增 Markdown 格式。",
+    "发现修复重大BUG",
     "安装脚本：https://gitee.com/fieldlu/xy-script-assets/raw/main/小雅辅助工具.user.js"
   ],
   "version": "3.7.6.11"
