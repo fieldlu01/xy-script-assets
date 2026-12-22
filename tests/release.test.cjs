@@ -58,12 +58,14 @@ test('更新检查恢复缓存提示，拒绝异常响应，超时后可重试',
 
 test('公告视频与发布版本一致',()=>{
     const watch = latest.links.watch.url;
-    assert.ok(JSON.parse(read('notice_new.json')).items[0].endsWith(watch));
+    const items = JSON.parse(read('notice_new.json')).items;
+    assert.equal(items.length,2);
+    assert.ok(items[0].endsWith(latest.installUrl));
+    assert.ok(items[1].endsWith(watch));
     assert.ok(read('README.md').includes(watch));
     const video = latest.links.video.url;
     const resource = 'docs/hivemind-'+latest.version+'.mp4';
     assert.ok(video.endsWith('/'+resource));
-    assert.ok(JSON.parse(read('notice_new.json')).items.some(item=>item.endsWith(video)));
     assert.equal(fs.readFileSync(path.join(__dirname,'..',resource)).toString('ascii',4,8),'ftyp');
     assert.equal(script.split('/* === XIAOYA HIVEMIND START === */').length,2);
 });

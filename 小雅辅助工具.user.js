@@ -10692,12 +10692,8 @@ function xyChoiceIds(items, raw) {
     const EMBEDDED_NOTICE = {
       "title": "3.7.7.0 · 小雅共脑上线",
       "items": [
-        "官网播放（18 秒）：https://fieldlu.top/xy-3770?v=2",
-        "栏内播放（新版备用）：https://gitee.com/fieldlu/xy-script-assets/raw/73c2a78d231e398daead03a4c58bdbed89d643b7/docs/hivemind-3.7.7.0.mp4",
-        "打开课件，切换到「共脑学习」。精读当前页，用闪卡和随堂题自测。",
-        "在「札记」里按页讨论、点赞和回复。删除主评论会同时删除其回复。",
-        "在「研习」里按整份课件生成复习卷，支持导出 Markdown。",
-        "安装脚本：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js"
+        "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
+        "新版宣传片（18 秒）：https://fieldlu.top/xy-3770?v=2"
       ]
     };
     const EMBEDDED_COMMUNITY = {
@@ -10787,35 +10783,21 @@ function xyChoiceIds(items, raw) {
                     ${(data.items || []).map(item => `<li style="min-width:0; margin-bottom:8px; overflow-wrap:anywhere; word-break:break-word;">${autoLink(item)}</li>`).join('')}
                 </ul>
             </div>`;
-        // Gitee 的文件页限制顶层媒体播放。只在用户点击后加载本期视频。
-        const promo = 'https://gitee.com/fieldlu/xy-script-assets/raw/73c2a78d231e398daead03a4c58bdbed89d643b7/docs/hivemind-3.7.7.0.mp4';
-        for (const link of contentBox.querySelectorAll('a')) {
-            if (link.href !== promo) continue;
-            let player;
-            link.addEventListener('click', event => {
-                event.preventDefault();
-                if (player) {
-                    player.pause();
-                    player.remove();
-                    player = null;
-                    link.textContent = '播放宣传片 ↗';
-                    return;
-                }
-                const video = player = document.createElement('video');
-                video.controls = video.playsInline = true;
-                video.style.cssText = 'display:block;width:100%;aspect-ratio:16/9;background:#10102a;border-radius:10px;margin-top:8px';
-                video.setAttribute('aria-label', '小雅共脑宣传片');
-                video.addEventListener('error', () => {
-                    if (player !== video) return;
-                    video.remove();
-                    player = null;
-                    link.textContent = '加载失败，点击重试';
-                });
-                link.textContent = '收起宣传片';
-                link.after(video);
-                video.src = promo;
-                video.play().catch(() => { /* 浏览器可能要求点击播放器 */ });
+        if (domPrefix === 'xy-bc' && data.items?.length === 2 &&
+            data.items.every((item, i) => item === EMBEDDED_NOTICE.items[i])) {
+            const actions = document.createElement('div');
+            actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;padding:12px';
+            ['立即更新 ↗', '看宣传片 · 18 秒'].forEach((text, i) => {
+                const link = document.createElement('a');
+                link.href = data.items[i].split('：')[1];
+                link.target = '_blank';
+                link.rel = 'noopener noreferrer';
+                link.textContent = text;
+                link.style.cssText = 'flex:1 1 112px;text-align:center;padding:9px 4px;border-radius:10px;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;' +
+                    (i ? 'background:rgba(99,102,241,.11);color:'+T('#c7d2fe','#4338ca') : 'background:linear-gradient(120deg,#4f46e5,#6943cd);color:white');
+                actions.appendChild(link);
             });
+            contentBox.replaceChildren(actions);
         }
         contentBox.style.display = 'block';
         xyBoardApplyState(domPrefix);
