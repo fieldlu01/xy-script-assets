@@ -57,6 +57,9 @@ test('更新检查恢复缓存提示，拒绝异常响应，超时后可重试',
 });
 
 test('公告视频与发布版本一致',()=>{
+    const watch = latest.links.watch.url;
+    assert.ok(JSON.parse(read('notice_new.json')).items[0].endsWith(watch));
+    assert.ok(read('README.md').includes(watch));
     const video = latest.links.video.url;
     const resource = 'docs/hivemind-'+latest.version+'.mp4';
     assert.ok(video.endsWith('/'+resource));

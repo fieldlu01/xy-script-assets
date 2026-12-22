@@ -3,7 +3,7 @@
 - 打开课件，切换到「共脑学习」。精读当前页，用闪卡和随堂题自测。
 - 在「札记」里按页讨论、点赞和回复。删除主评论会同时删除其回复。
 - 在「研习」里按整份课件生成复习卷，支持导出 Markdown。
-- [获取宣传片](https://gitee.com/fieldlu/xy-script-assets/raw/73c2a78d231e398daead03a4c58bdbed89d643b7/docs/hivemind-3.7.7.0.mp4)
+- [观看宣传片](https://fieldlu.top/xy-3770?v=2)
 
 ## 3.7.6.11 (2026-12-15)
 

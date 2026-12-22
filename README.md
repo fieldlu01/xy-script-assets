@@ -4,7 +4,7 @@
 
 平台：`whut.ai-augmented.com` · 当前版本 **3.7.7.0** · 协议 AGPL-3.0
 
-### 小雅共脑 · [获取 18 秒宣传片](https://gitee.com/fieldlu/xy-script-assets/raw/73c2a78d231e398daead03a4c58bdbed89d643b7/docs/hivemind-3.7.7.0.mp4)
+### 小雅共脑 · [观看 18 秒宣传片](https://fieldlu.top/xy-3770?v=2)
 
 在新版「云中锦书」公告中点击「播放宣传片」即可原位观看。
 
