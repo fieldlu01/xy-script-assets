@@ -1,6 +1,6 @@
 {
-  "version": "3.7.6.11",
-  "updatedAt": "2026-12-15",
+  "version": "3.7.7.0",
+  "updatedAt": "2026-12-22",
   "installUrl": "https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
   "links": {
     "install": {
@@ -10,12 +10,15 @@
     "release": {
       "url": "https://gitee.com/fieldlu/xy-script-assets",
       "openIn": "newTab"
+    },
+    "video": {
+      "url": "https://gitee.com/fieldlu/xy-script-assets/raw/73c2a78d231e398daead03a4c58bdbed89d643b7/docs/hivemind-3.7.7.0.mp4",
+      "openIn": "newTab"
     }
   },
   "notes": [
-    "课程目录支持搜索和批量折叠。修复重绘后章节自动展开的问题。",
-    "修复随机抽题和组合题重复，切换作业时停止旧任务写入。",
-    "作业区支持逐题预览、修改和一键填入，JSON 导入与导出移至题库管理。",
-    "顶部 🏠 打开作者主页，🌓、☀️、🌙 分别表示跟随系统、浅色和深色。优化窄屏按钮与弹窗排版。"
+    "打开课件，切换到「共脑学习」。精读当前页，用闪卡和随堂题自测。",
+    "在「札记」里按页讨论、点赞和回复。删除主评论会同时删除其回复。",
+    "在「研习」里按整份课件生成复习卷，支持导出 Markdown。"
   ]
 }

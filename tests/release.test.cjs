@@ -30,7 +30,7 @@ test('更新检查恢复缓存提示，拒绝异常响应，超时后可重试',
     let request, saved;
     const ctx={
         SCRIPT_VERSION:latest.version,SCRIPT_IS_BETA:false,SCRIPT_UPDATE:{infoURL:'test'},
-        xyUpdateCacheRead:()=>({info:{version:'3.7.6.12'}}),
+        xyUpdateCacheRead:()=>({info:{version:latest.version.replace(/\d+$/, n => String(Number(n)+1))}}),
         xyUpdateCacheWrite:info=>saved=info, GM_setValue(){},
         GM_xmlhttpRequest:r=>request=r,xyUpdateHeaderButton(){},xyUpdateRenderModal(){}
     };
@@ -47,11 +47,20 @@ test('更新检查恢复缓存提示，拒绝异常响应，超时后可重试',
     ctx.xyUpdateCheck(true);
     request.ontimeout();
     assert.equal(ctx.state.isChecking,false);
-    for(const [version,newer] of [['3.7.6.9',false],[latest.version,false],['3.7.6.12',true]]){
+    for(const [version,newer] of [['3.7.6.9',false],[latest.version,false],[latest.version.replace(/\d+$/, n => String(Number(n)+1)),true]]){
         ctx.xyUpdateCheck(true);
         request.onload({status:200,responseText:'\uFEFF'+JSON.stringify({version})});
         assert.equal(ctx.state.error,'');
         assert.equal(ctx.state.hasNew,newer);
         assert.equal(saved.version,version);
     }
+});
+
+test('公告视频与发布版本一致',()=>{
+    const video = latest.links.video.url;
+    const resource = 'docs/hivemind-'+latest.version+'.mp4';
+    assert.ok(video.endsWith('/'+resource));
+    assert.ok(JSON.parse(read('notice_new.json')).items.some(item=>item.endsWith(video)));
+    assert.equal(fs.readFileSync(path.join(__dirname,'..',resource)).toString('ascii',4,8),'ftyp');
+    assert.equal(script.split('/* === XIAOYA HIVEMIND START === */').length,2);
 });
