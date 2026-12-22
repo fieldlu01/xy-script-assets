@@ -10693,7 +10693,7 @@ function xyChoiceIds(items, raw) {
       "title": "3.7.7.0 · 小雅共脑上线",
       "items": [
         "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
-        "新版宣传片（18 秒）：https://fieldlu.top/xy-3770?v=2"
+        "功能演示（1 分 36 秒）：https://fieldlu.top/xy-3770?v=4"
       ]
     };
     const EMBEDDED_COMMUNITY = {
@@ -10716,7 +10716,7 @@ function xyChoiceIds(items, raw) {
         let match;
         while ((match = urlRe.exec(text)) !== null) {
             parts.push(escapeHtml(text.slice(lastIdx, match.index)));
-            parts.push(`<a href="${match[0]}" target="_blank" rel="noopener" style="color:${T('#818cf8','#4f46e5')}; text-decoration:underline; overflow-wrap:anywhere; word-break:break-word;" onclick="event.stopPropagation()">${escapeHtml(match[0].endsWith('.mp4') ? '播放宣传片 ↗' : match[0].endsWith('.user.js') ? '下载安装脚本 ↗' : match[0])}</a>`);
+            parts.push(`<a href="${match[0]}" target="_blank" rel="noopener" style="color:${T('#818cf8','#4f46e5')}; text-decoration:underline; overflow-wrap:anywhere; word-break:break-word;" onclick="event.stopPropagation()">${escapeHtml(match[0].endsWith('.user.js') ? '下载安装脚本 ↗' : match[0].startsWith('https://fieldlu.top/xy-3770') ? '观看新版宣传片 ↗' : match[0])}</a>`);
             lastIdx = urlRe.lastIndex;
         }
         parts.push(escapeHtml(text.slice(lastIdx)));
@@ -10779,26 +10779,10 @@ function xyChoiceIds(items, raw) {
         contentBox.style.minWidth = '0';
         contentBox.innerHTML =
             `<div style="min-width:0; max-width:100%; box-sizing:border-box; padding:10px 14px; overflow-wrap:anywhere; word-break:break-word;">
-                <ul style="min-width:0; margin:0; padding-left:18px; color:${T('#cbd5e1','#475569')}; line-height:1.6; overflow-wrap:anywhere; word-break:break-word;">
+                <ul style="min-width:0; margin:0; padding-left:18px; color:var(--xy-text,inherit); line-height:1.6; overflow-wrap:anywhere; word-break:break-word;">
                     ${(data.items || []).map(item => `<li style="min-width:0; margin-bottom:8px; overflow-wrap:anywhere; word-break:break-word;">${autoLink(item)}</li>`).join('')}
                 </ul>
             </div>`;
-        if (domPrefix === 'xy-bc' && data.items?.length === 2 &&
-            data.items.every((item, i) => item === EMBEDDED_NOTICE.items[i])) {
-            const actions = document.createElement('div');
-            actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;padding:12px';
-            ['立即更新 ↗', '看宣传片 · 18 秒'].forEach((text, i) => {
-                const link = document.createElement('a');
-                link.href = data.items[i].split('：')[1];
-                link.target = '_blank';
-                link.rel = 'noopener noreferrer';
-                link.textContent = text;
-                link.style.cssText = 'flex:1 1 112px;text-align:center;padding:9px 4px;border-radius:10px;font-size:13px;font-weight:600;text-decoration:none;white-space:nowrap;' +
-                    (i ? 'background:rgba(99,102,241,.11);color:'+T('#c7d2fe','#4338ca') : 'background:linear-gradient(120deg,#4f46e5,#6943cd);color:white');
-                actions.appendChild(link);
-            });
-            contentBox.replaceChildren(actions);
-        }
         contentBox.style.display = 'block';
         xyBoardApplyState(domPrefix);
     }
@@ -18239,6 +18223,8 @@ var XYExport = (function (Hinote) {  'use strict';
                 #xy-super-console :is(#xy-bc-toggle,#xy-bc2-toggle) .xy-notice-name::before { display:none !important; }
                 #xy-super-console #xy-bc2-toggle .xy-notice-name { color:var(--xy-mint); }
                 #xy-super-console :is(#xy-bc-content,#xy-bc2-content) a { color:var(--xy-ink) !important; text-underline-offset:3px; }
+
+
                 #xy-super-console .xy-notice-title { margin-right:auto; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; color:var(--xy-text2); font-weight:500; }
                 #xy-super-console :is(#xy-bc-content,#xy-bc2-content) li { margin-bottom:4px !important; }
                 #xy-super-console :is(#xy-bc-content,#xy-bc2-content) li:last-child { margin-bottom:0 !important; }
