@@ -10693,7 +10693,7 @@ function xyChoiceIds(items, raw) {
       "title": "3.7.7.0 · 小雅共脑上线",
       "items": [
         "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
-        "功能演示（1 分 36 秒）：https://fieldlu.top/xy-3770?v=4"
+        "功能演示（3 分 20 秒）：https://fieldlu.top/xy-3770?v=5"
       ]
     };
     const EMBEDDED_COMMUNITY = {
