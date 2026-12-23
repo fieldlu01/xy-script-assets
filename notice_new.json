@@ -1,12 +1,13 @@
 {
   "board": "xy-bc",
   "cacheKey": "xy_notice_cache",
-  "title": "3.7.7.0 · 小雅共脑上线",
-  "updatedAt": "2026-12-22",
+  "title": "3.7.7.1 · 题库上传归属修复",
+  "updatedAt": "2026-12-23",
   "items": [
     "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
+    "修复共享题库上传时缺少账号归属的问题。",
     "功能演示（3 分 20 秒）：https://fieldlu.top/xy-3770?v=6"
   ],
-  "version": "3.7.7.0"
+  "version": "3.7.7.1"
 }
 

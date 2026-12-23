@@ -59,12 +59,14 @@ test('更新检查恢复缓存提示，拒绝异常响应，超时后可重试',
     }
 });
 
-test('公告视频与发布版本一致',()=>{
+test('公告视频链接指向固定版本的共脑演示',()=>{
     const watch = latest.links.watch.url;
     assert.ok(read('README.md').includes(watch));
-    const video = latest.links.video.url;
-    const resource = 'docs/hivemind-'+latest.version+'.mp4';
-    assert.ok(video.endsWith('/'+resource));
+    const video = new URL(latest.links.video.url);
+    assert.equal(video.origin,'https://gitee.com');
+    const match = video.pathname.match(/^\/fieldlu\/xy-script-assets\/raw\/[0-9a-f]{40}\/(docs\/hivemind-\d+(?:\.\d+){3}\.mp4)$/);
+    assert.ok(match,'公告视频应链接到包含演示文件的固定提交');
+    const resource = match[1];
     assert.equal(fs.readFileSync(path.join(__dirname,'..',resource)).toString('ascii',4,8),'ftyp');
     assert.equal(script.split('/* === XIAOYA HIVEMIND START === */').length,2);
 });

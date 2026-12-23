@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name 小雅辅助工具（功能最全的小雅脚本）
 // @namespace https://gitee.com/fieldlu/xy-script-assets
-// @version 3.7.7.0
+// @version 3.7.7.1
 // @description 小雅平台交互增强脚本，集成多类快捷能力，适配平台各类常用操作场景。
 // @author Confidential
 // @license AGPL-3.0-or-later
@@ -152,7 +152,7 @@ function xyChoiceIds(items, raw) {
         } catch (e) { return; }
 
         var PREFIX = 'xygm:';
-        var SCRIPT_VERSION = '3.7.7.0';
+        var SCRIPT_VERSION = '3.7.7.1';
 
         function gmRead(key) {
             try {
@@ -10690,10 +10690,11 @@ function xyChoiceIds(items, raw) {
      * 只放安装入口和一句版本说明，避免兜底内容随版本迭代越堆越长、最后没人维护。
      */
     const EMBEDDED_NOTICE = {
-      "title": "3.7.7.0 · 小雅共脑上线",
+      "title": "3.7.7.1 · 题库上传归属修复",
       "items": [
         "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
-        "功能演示（3 分 20 秒）：https://fieldlu.top/xy-3770?v=5"
+        "修复共享题库上传时缺少账号归属的问题。",
+        "功能演示（3 分 20 秒）：https://fieldlu.top/xy-3770?v=6"
       ]
     };
     const EMBEDDED_COMMUNITY = {
@@ -21389,19 +21390,25 @@ var XYExport = (function (Hinote) {  'use strict';
     function cloudUploadInner(list) {
         var mode = syncMode();
         if (mode === 'worker') {
-            return withRetry(function () {
-                return reduceChain(chunkList(list, 50), function (part) {
-                    var url = String(cfg.cloudUrl).replace(/\/+$/, '') + '/answers';
-                    return gmRequest({ method: 'POST', url: url, headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' }, body: JSON.stringify({ entries: part }) })
-                        .then(function (res) {
-                            checkOk(res, 'Worker 写入');
-                            // Worker 返回 {ok,accepted,sent,dropped}：accepted=真实新增数（重复键忽略），
-                            // dropped=超长题（>8000）丢弃数。日志提示，便于发现题库异常。
-                            try {
-                                var b = JSON.parse(res.responseText || '{}');
-                                if (b && b.dropped > 0) log('Worker 丢弃 ' + b.dropped + ' 条超长题（raw>8000）', 'warn');
-                            } catch (e) { }
+            return registerClient().then(function (client) {
+                if (!client) throw new Error('未取得当前账号的题库客户端标识');
+                return withRetry(function () {
+                    return reduceChain(chunkList(list, 50), function (part) {
+                        var url = String(cfg.cloudUrl).replace(/\/+$/, '') + '/answers';
+                        var entries = part.map(function (entry) {
+                            return Object.assign({}, entry, { client: client });
                         });
+                        return gmRequest({ method: 'POST', url: url, headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' }, body: JSON.stringify({ entries: entries }) })
+                            .then(function (res) {
+                                checkOk(res, 'Worker 写入');
+                                // Worker 返回 {ok,accepted,sent,dropped}：accepted=真实新增数（重复键忽略），
+                                // dropped=超长题（>8000）丢弃数。日志提示，便于发现题库异常。
+                                try {
+                                    var b = JSON.parse(res.responseText || '{}');
+                                    if (b && b.dropped > 0) log('Worker 丢弃 ' + b.dropped + ' 条超长题（raw>8000）', 'warn');
+                                } catch (e) { }
+                            });
+                    });
                 });
             });
         }
@@ -22704,6 +22711,8 @@ function buildPlatformAnswer(q, raw) {
             .catch(function () { profileInflight = null; return { name: '', org: '', ts: Date.now() }; });
     }
 
+    var workerRegistration = null;
+
     function registerClient() {
         return getProfile().then(function (p) {
             var mode = syncMode();
@@ -22719,20 +22728,33 @@ function buildPlatformAnswer(q, raw) {
             // （Supabase 的 register_client RPC 已失效：只返回 id 不写库，实测 clients 行数不增）
             if (mode === 'worker') {
                 var base = String(cfg.cloudUrl || '').replace(/\/+$/, '');
-                if (!base) return;
-                return gmRequest({
+                if (!base || !payload.uid) return;
+                // 用当前账号派生注册标识，由 Worker 返回已有账号的规范标识。
+                payload.client = 'c_' + hashStr(String(payload.uid)).slice(0, 16);
+                if (workerRegistration && workerRegistration.base === base &&
+                    workerRegistration.uid === String(payload.uid)) return workerRegistration.promise;
+                var registration = { base: base, uid: String(payload.uid) };
+                workerRegistration = registration;
+                registration.promise = gmRequest({
                     method: 'POST',
                     url: base + '/register',
                     headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' },
                     body: JSON.stringify(payload),
                     timeout: 15000
                 }).then(function (res) {
-                    try {
-                        var d = JSON.parse(res.responseText || '{}');
-                        var canon = String((d && d.client) || '').trim();
-                        if (canon && canon.length >= 4) GM_setValue('xys_canon_client', canon);
-                    } catch (e) { }
-                }).catch(function () { });
+                    checkOk(res, 'Worker 注册');
+                    var d = JSON.parse(res.responseText || '{}');
+                    var canon = String((d && d.client) || '').trim();
+                    if (d.ok !== true || !/^[A-Za-z0-9_]{4,40}$/.test(canon)) {
+                        throw new Error('Worker 未返回有效的客户端标识');
+                    }
+                    if (workerRegistration === registration) GM_setValue('xys_canon_client', canon);
+                    return canon;
+                }).catch(function (e) {
+                    if (workerRegistration === registration) workerRegistration = null;
+                    throw e;
+                });
+                return registration.promise;
             }
 
             // supabase 模式（legacy 直连）
@@ -22750,7 +22772,7 @@ function buildPlatformAnswer(q, raw) {
                     if (canon && canon.length >= 4) GM_setValue('xys_canon_client', canon);
                 } catch (e) { }
             }).catch(function () { });
-        }).catch(function () { });
+        });
     }
 
     async function probeDeep() {
@@ -23887,7 +23909,7 @@ function buildPlatformAnswer(q, raw) {
         flushPending();
         // 先确定账号（可能更换 client id），再注册，避免昵称写到旧 client 上
         try { checkAccountConsistency(); } catch (e) { }
-        setTimeout(function () { try { registerClient(); } catch (e) { } }, 1500);
+        setTimeout(function () { registerClient().catch(function () { }); }, 1500);
         // 页面卸载前释放扫描锁，避免刷新后自己挡住自己（否则要等 5 分钟租约）
         try {
             window.addEventListener('beforeunload', function () { releaseScanLock(); });
