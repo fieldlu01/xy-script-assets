@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name 小雅辅助工具（功能最全的小雅脚本）
 // @namespace https://gitee.com/fieldlu/xy-script-assets
-// @version 3.7.7.2
+// @version 3.7.7.3
 // @description 小雅平台交互增强脚本，集成多类快捷能力，适配平台各类常用操作场景。
 // @author Confidential
 // @license AGPL-3.0-or-later
@@ -171,7 +171,7 @@ function xyChoiceIds(items, raw) {
         } catch (e) { return; }
 
         var PREFIX = 'xygm:';
-        var SCRIPT_VERSION = '3.7.7.2';
+        var SCRIPT_VERSION = '3.7.7.3';
 
         function gmRead(key) {
             try {
@@ -10711,10 +10711,10 @@ function xyChoiceIds(items, raw) {
      * 只放安装入口和一句版本说明，避免兜底内容随版本迭代越堆越长、最后没人维护。
      */
     const EMBEDDED_NOTICE = {
-      "title": "3.7.7.2 · 任务探测与题库同步",
+      "title": "3.7.7.3 · 批量答题修复",
       "items": [
         "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
-        "修复任务探测批量答题过早开始的问题，题库新题记录上传脚本版本。",
+        "修复任务探测批量答题时仅回答简答题首个小问的问题。",
         "功能演示（3 分 32 秒）：https://fieldlu.top/xy-3771"
       ]
     };
@@ -12972,7 +12972,7 @@ const tid = e.target.getAttribute('data-tid');
      * 解析失败降级为单文本段，绝不抛出——题目展示不允许因单个坏题中断。
      * [DEEP-DOC]
      */
-    function hwParseRichContent(raw) {
+    function hwParseRichContent(raw, preserveOrderedList = false) {
         if(!raw)return{text:"",images:[],segments:[]};
         let obj=null;
         if(typeof raw==="string"){try{obj=JSON.parse(raw)}catch(e){const t=raw.replace(/^"|"$/g,"").trim();return{text:t,images:[],segments:t?[{type:"text",value:t}]:[]}}}
@@ -12992,22 +12992,32 @@ const tid = e.target.getAttribute('data-tid');
         const pi=(s)=>{if(!s)return;parts.push("[图片]");images.push({src:s,kind:"image"});segs.push({type:"image",src:s})};
         const pf=(f)=>{const c=String(f||"").trim();if(c){parts.push("[公式: "+c+"]");segs.push({type:"formula",value:c})}};
         const hd=(d)=>{if(!d)return;const t=String(d.type||"").toUpperCase();if(t.includes("IMAGE")||t=="IMG"||d.src||d.imageUrl||d.image_url||d.file||(d&&d.data&&(d.data.src||d.data.imageUrl||d.data.image_url||d.data.file||d.data.url)))pi(hwGetImageSrc(d));else if(t.includes("TEX")||t.includes("MATH")||t.includes("FORMULA"))pf(hwGetFormula(d))};
+        let listNumber = 0;
         for (const block of obj.blocks) {
             if (!block) continue;
+            const ordered = preserveOrderedList && block.type === 'ordered-list-item' && !block.depth;
+            if (ordered) listNumber++;
+            else if (!block.depth) listNumber = 0;
             const text = String(block.text || '');
             const ranges = Array.isArray(block.entityRanges) ? [...block.entityRanges].sort((a,b)=>a.offset-b.offset) : [];
             const start = segs.length;
             let cursor = 0;
+            let prefix = ordered && !/^\s*\d+[.．、)）]/.test(text) ? listNumber + '. ' : '';
+            const addText = (value) => {
+                if (!value.trim()) return;
+                pt(prefix + value);
+                prefix = '';
+            };
             for (const range of ranges) {
                 const entity = hwGetEntityByKey(em,range?.key);
                 if (!entity?.data) continue;
                 const offset = Math.max(cursor,Number(range.offset)||0);
-                pt(text.slice(cursor,offset));
+                addText(text.slice(cursor,offset));
                 const before = segs.length;
                 hd({...entity.data,type:entity.type||entity.data.type});
                 cursor = offset + (before===segs.length ? 0 : Math.max(0,Number(range.length)||0));
             }
-            pt(text.slice(cursor));
+            addText(text.slice(cursor));
             if (block.type==='atomic' && start===segs.length && block.data) hd(block.data);
         }
                 return{text:parts.join("\n").trim(),images,segments:segs.length?segs:(parts.length?[{type:"text",value:parts.join("\n").trim()}]:[])}
@@ -13240,8 +13250,8 @@ const tid = e.target.getAttribute('data-tid');
                 q.subQuestions.forEach((sq, si) => {
                     const qi = idx + 1;                   // 图片归集沿用大题号
                     const label = qBase + '.' + (si + 1); // 1.1 / 1.2
-                    const pt = hwParseRichContent(sq.title);
-                    const fullTitle = (stem ? stem + '　' : '') + pt.text;
+                    const pt = hwParseRichContent(sq.title, sq.type === 6);
+                    const fullTitle = (stem ? stem + (sq.type === 6 ? '\n' : '　') : '') + pt.text;
                     const sItems = hwSortAnswerItems(sq);
                     /* 每道子题都是独立条目：完整携带大题干段（含图片段），
                        手写/导出时每道子题旁都有题图可对照（同图去重由 imgList 保证） */
@@ -13295,7 +13305,7 @@ const tid = e.target.getAttribute('data-tid');
                 return;
             }
             /* 普通题（1/2/4/5/6/7/13）：原有路径 */
-            const qi=idx+1;const pt=hwParseRichContent(q.title);let qTitle=pt.text;let qType=hwTypeLabel(q.type);const rOpts=[],mLeft=[],mRight=[];hwCollectImages(qi,pt);tpl+=qi+'. '+qTitle+' '+qType+'\n';
+            const qi=idx+1;const pt=hwParseRichContent(q.title, q.type === 6);let qTitle=pt.text;let qType=hwTypeLabel(q.type);const rOpts=[],mLeft=[],mRight=[];hwCollectImages(qi,pt);tpl+=qi+'. '+qTitle+' '+qType+'\n';
         let sItems=Array.isArray(q.answer_items)?[...q.answer_items]:[];if(q.answer_items_sort&&Array.isArray(q.answer_items)){const si=String(q.answer_items_sort).split(',');sItems=si.map(id=>q.answer_items.find(it=>String(it.id)===String(id))).filter(Boolean)}
         const pq={index:qi,type:q.type,typeLabel:qType,titleSegments:pt.segments&&pt.segments.length?pt.segments:(qTitle?[{type:'text',value:qTitle}]:[]),options:[],matchingLeftItems:[],matchingRightItems:[],blankCount:sItems.length};
         if(q.type===1||q.type===2||q.type===5){let lc=65;sItems.forEach(opt=>{const ol=String.fromCharCode(lc);const po=hwParseRichContent(opt.value);let ot=po.text;hwCollectImages(qi,po,ol);if(q.type===5&&!ot)ot=ol==='A'?'正确':'错误';pq.options.push({letter:ol,text:ot,segments:po.segments&&po.segments.length?po.segments:(ot?[{type:'text',value:ot}]:[])});rOpts.push({id:opt.id,letter:ol,text:ot,answerChecked:opt.answer_checked});tpl+='   '+ol+'. '+ot+'\n';lc++})}
@@ -14711,19 +14721,28 @@ const tid = e.target.getAttribute('data-tid');
         return { ok: true, answer: plain, note: '' };
     }
 
+    function xyAiNumberedParts(text) {
+        const markers = String(text || '').matchAll(/^[ \t]*(?:[（(](\d{1,2})[）)]|(\d{1,2})[.．、)）](?!\d))[ \t]*\S/gm);
+        return Array.from(markers, match => Number(match[1] || match[2]));
+    }
+
     /**
-     * 单题问答（0.0.0.11 统一入口）：构造多模态内容 → 请求 → 解析 → 归一校验。
-     * extra 用于追加「复核」「上次格式不合规」等补充指令；文本题会拼在末尾，
-     * 多模态题会作为最后一个 text part 追加，保证指令在图片之后、最靠近生成位置。
+     * 单题问答：构造多模态内容 → 请求 → 解析 → 归一校验。
+     * 复核与格式纠正指令放在请求末尾，多模态请求中位于图片之后。
      */
     async function xyAiAnswerOne(q, opts) {
         const o = opts || {};
+        const parts = o.requireCompleteShortAnswer && q.type === 6 ? xyAiNumberedParts(q.titleText) : [];
+        const numbered = parts.length > 1 && parts.every((number, index) => number === index + 1);
+        const extra = [numbered
+            ? '这是一道简答题，共有 ' + parts.length + ' 个小问。只返回一个答案对象，在同一个 answer 字符串中逐行写完第 1 至第 ' + parts.length + ' 小问，每行以对应的“1. ”、“2. ”等编号开头。'
+            : '', o.extra].filter(Boolean).join('\n\n');
         const built = await xyAiBuildQuestionContent(q);
         let content = (built.imgCount || built.imgFail) ? built.parts : built.parts[0].text;
-        if (o.extra) {
+        if (extra) {
             content = (typeof content === 'string')
-                ? content + '\n\n' + o.extra
-                : content.concat([{ type: 'text', text: '\n\n' + o.extra }]);
+                ? content + '\n\n' + extra
+                : content.concat([{ type: 'text', text: '\n\n' + extra }]);
         }
         const raw = await xyAiChat([{ role: 'system', content: XYAI_SYS_PROMPT }, { role: 'user', content }],
             { timeoutMs: o.timeoutMs, retries: 0, temperature: o.temperature });
@@ -14733,6 +14752,13 @@ const tid = e.target.getAttribute('data-tid');
         if (!rec || !rec.answer) throw Object.assign(new Error('解析为空'), { xyParseEmpty: true });
         const norm = xyAiNormalizeAnswer(q, rec.answer);
         if (!norm.ok) throw Object.assign(new Error('答案格式不符：' + norm.note), { xyBadFormat: true, note: norm.note });
+        if (numbered) {
+            const answered = xyAiNumberedParts(norm.answer);
+            if (answered.length !== parts.length || !parts.every((number, index) => answered[index] === number)) {
+                const note = '简答须按顺序逐行回答全部 ' + parts.length + ' 个小问';
+                throw Object.assign(new Error(note), { xyBadFormat: true, note });
+            }
+        }
         return { answer: norm.answer, confidence: rec.confidence, reason: rec.reason, note: norm.note, imgCount: built.imgCount, imgFail: built.imgFail };
     }
 
@@ -14879,6 +14905,7 @@ const tid = e.target.getAttribute('data-tid');
                         /* 单次超时取「剩余单题预算」与配置值较小者：一次请求绝不吃光整题预算 */
                         const rec = await xyAiAnswerOne(q, {
                             timeoutMs: Math.min(reqTimeout, Math.max(8000, leftQ)),
+                            requireCompleteShortAnswer: isAuto,
                             extra: lastFix
                         });
                         results.set(String(q.index), rec);
@@ -14948,6 +14975,7 @@ const tid = e.target.getAttribute('data-tid');
                             const rec = await xyAiAnswerOne(q, {
                                 timeoutMs: Math.min(reqTimeout, Math.max(10000, quota)),
                                 temperature: 0,
+                                requireCompleteShortAnswer: isAuto,
                                 extra: '════ 复核任务 ════\n'
                                     + '你上一轮给出的答案：' + prev.answer + '\n'
                                     + '上一轮依据：' + (prev.reason || '（未提供）') + '\n'

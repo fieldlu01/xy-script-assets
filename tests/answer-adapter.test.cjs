@@ -5,7 +5,9 @@ const vm = require('node:vm');
 const src = fs.readFileSync(require.resolve('../小雅辅助工具.user.js'),'utf8').replaceAll('\r','');
 const names = ('xyPaperRoute xyPaperSamplingIds xyHasCompletePaperScope xyVisiblePaper xyChoiceIds xyAiQueueRunTask hwSortAnswerItems hwParseAiBlocks hwBuildAnswerPayload '+
     'hashStr canonicalContent optionOrder localRaw buildPlatformAnswer idsFromUrl flattenQuestions '+
-    'assertCurrent fillReviewed doPull writeOne doWrite doOneClickFill matchFromBank hwBuildMatchingPayload xyAiNormalizeAnswer hwAcceptResponse hwCurrentUrlMatches hwExtractRecordId applyStudentAnswer').split(' ');
+    'assertCurrent fillReviewed doPull writeOne doWrite doOneClickFill matchFromBank hwBuildMatchingPayload '+
+    'xyAiNormalizeAnswer xyAiNumberedParts xyAiAnswerOne xyAiParseAnswers xyAiPlainText hwParseRichContent '+
+    'hwCreateRichAnswer hwAcceptResponse hwCurrentUrlMatches hwExtractRecordId applyStudentAnswer').split(' ');
 const code = names.map(name => {
     const m = src.match(new RegExp('^( *)(?:async )?function '+name+'\\(', 'm'));
     assert.ok(m,name);
@@ -165,6 +167,36 @@ test('AI 答案不会截断多选、丢弃逗号或补不存在的空位',()=>{
     assert.equal(c.xyAiNormalizeAnswer({type:5,options},'正确').answer,'B');
     assert.equal(c.xyAiNormalizeAnswer({type:4,sItems:[1]},'甲，乙').answer,'甲，乙');
     assert.equal(c.xyAiNormalizeAnswer({type:4,sItems:[1,2]},'甲|').ok,false);
+});
+test('任务探测保留八个小问并拒绝保存只答第一问的结果',async()=>{
+    const c=setup();
+    const blocks=Array.from({length:8},(_,i)=>({type:'ordered-list-item',depth:0,text:'模拟小问 '+(i+1)}));
+    const title=c.hwParseRichContent({blocks},true).text;
+    assert.equal(title.split('\n')[7],'8. 模拟小问 8');
+    const q={index:1,type:6,titleText:title};
+    const answers=blocks.map((_,i)=>(i+1)+'. 模拟结果 '+(i+1));
+    let response=answers[0], prompt='';
+    Object.assign(c,{
+        XYAI_SYS_PROMPT:'',
+        xyAiBuildQuestionContent:async question=>({parts:[{text:question.titleText}]}),
+        xyAiExtractJson:JSON.parse,
+        xyAiChat:async messages=>{
+            prompt=messages[1].content;
+            return JSON.stringify({answers:[{index:1,answer:response}]});
+        }
+    });
+    const options={requireCompleteShortAnswer:true};
+    await assert.rejects(c.xyAiAnswerOne(q,options),error=>error.xyBadFormat && /全部 8/.test(error.note));
+    assert.match(prompt,/8\. 模拟小问 8/);
+    assert.match(prompt,/共有 8 个小问/);
+    response=answers.map((answer,i)=>i===7?'8. ':answer).join('\n');
+    await assert.rejects(c.xyAiAnswerOne(q,options),/全部 8/);
+    response=answers.join('\n');
+    const result=await c.xyAiAnswerOne(q,options);
+    const [draft]=c.hwBuildAnswerPayload(q,c.hwParseAiBlocks('1 => '+result.answer)[0].answer);
+    assert.deepEqual(JSON.parse(draft).blocks.map(block=>block.text),answers);
+    response=answers[0];
+    assert.equal((await c.xyAiAnswerOne(q)).answer,response);
 });
 test('匹配题完整映射，漏项或无效项不写入',()=>{
     const c=setup(),q={type:13,matchingLeftItems:[{letter:'A',id:11},{letter:'B',id:12}],matchingRightItems:[{letter:'a',id:21},{letter:'b',id:22}]};

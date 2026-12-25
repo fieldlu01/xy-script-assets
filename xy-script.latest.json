@@ -1,5 +1,5 @@
 {
-  "version": "3.7.7.2",
+  "version": "3.7.7.3",
   "updatedAt": "2026-12-25",
   "installUrl": "https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
   "links": {
@@ -21,7 +21,7 @@
     }
   },
   "notes": [
-    "修复任务探测批量答题过早开始的问题，题库新题记录上传脚本版本。"
+    "修复任务探测批量答题时仅回答简答题首个小问的问题。"
   ]
 }
 
