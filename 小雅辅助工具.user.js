@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name 小雅辅助工具（功能最全的小雅脚本）
 // @namespace https://gitee.com/fieldlu/xy-script-assets
-// @version 3.7.7.3
+// @version 3.7.7.2
 // @description 小雅平台交互增强脚本，集成多类快捷能力，适配平台各类常用操作场景。
 // @author Confidential
 // @license AGPL-3.0-or-later
@@ -171,7 +171,7 @@ function xyChoiceIds(items, raw) {
         } catch (e) { return; }
 
         var PREFIX = 'xygm:';
-        var SCRIPT_VERSION = '3.7.7.3';
+        var SCRIPT_VERSION = '3.7.7.2';
 
         function gmRead(key) {
             try {
@@ -10711,11 +10711,11 @@ function xyChoiceIds(items, raw) {
      * 只放安装入口和一句版本说明，避免兜底内容随版本迭代越堆越长、最后没人维护。
      */
     const EMBEDDED_NOTICE = {
-      "title": "3.7.7.3 · 批量答题修复",
+      "title": "3.7.7.2 · 任务探测与题库同步",
       "items": [
         "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
-        "修复任务探测批量答题时仅回答简答题首个小问的问题。",
-        "功能演示（3 分 32 秒）：https://fieldlu.top/xy-3771"
+        "任务探测等待完整题目，并按编号处理简答题的多个小问。题库新题记录上传脚本版本。",
+        "功能演示（3 分 32 秒）：https://fieldlu.top/xy-3772"
       ]
     };
     const EMBEDDED_COMMUNITY = {
