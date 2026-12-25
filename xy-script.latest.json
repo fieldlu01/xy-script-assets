@@ -1,6 +1,6 @@
 {
-  "version": "3.7.7.1",
-  "updatedAt": "2026-12-23",
+  "version": "3.7.7.2",
+  "updatedAt": "2026-12-25",
   "installUrl": "https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
   "links": {
     "install": {
@@ -21,8 +21,7 @@
     }
   },
   "notes": [
-    "修复共享题库上传时缺少账号归属的问题。",
-    "账号登记失败时保留待同步题目，供下次重试。"
+    "修复任务探测批量答题过早开始的问题，题库新题记录上传脚本版本。"
   ]
 }
 

@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const vm = require('node:vm');
 const src = fs.readFileSync(require.resolve('../小雅辅助工具.user.js'),'utf8').replaceAll('\r','');
-const names = ('xyPaperRoute xyVisiblePaper xyChoiceIds hwSortAnswerItems hwParseAiBlocks hwBuildAnswerPayload '+
+const names = ('xyPaperRoute xyPaperSamplingIds xyHasCompletePaperScope xyVisiblePaper xyChoiceIds xyAiQueueRunTask hwSortAnswerItems hwParseAiBlocks hwBuildAnswerPayload '+
     'hashStr canonicalContent optionOrder localRaw buildPlatformAnswer idsFromUrl flattenQuestions '+
     'assertCurrent fillReviewed doPull writeOne doWrite doOneClickFill matchFromBank hwBuildMatchingPayload xyAiNormalizeAnswer hwAcceptResponse hwCurrentUrlMatches hwExtractRecordId applyStudentAnswer').split(' ');
 const code = names.map(name => {
@@ -51,6 +51,46 @@ test('抽题缺失可按页面回退，信息冲突不回填整卷',()=>{
     assert.equal(c.xyVisiblePaper(qs,{is_sampling:2},dom(11)).length,1);
     assert.equal(c.xyVisiblePaper(qs,{is_sampling:2}).length,0);
     assert.equal(c.xyVisiblePaper(qs,{answer_record:{sampling_questions:'99'}},dom(11)).length,0);
+});
+test('首屏只显示一道抽题时，批量答题等待正式题目范围',()=>{
+    const c=setup();
+    const provisional={is_sampling:2};
+    assert.equal(c.xyHasCompletePaperScope(provisional,c.xyVisiblePaper(qs,provisional,dom(11))),false);
+    const confirmed={is_sampling:2,answer_record:{sampling_questions:['11','23']}};
+    assert.equal(c.xyHasCompletePaperScope(confirmed,c.xyVisiblePaper(qs.slice(0,1),confirmed,dom(11))),false);
+    assert.equal(c.xyHasCompletePaperScope(confirmed,c.xyVisiblePaper(qs,confirmed,dom(11))),true);
+    assert.equal(c.xyHasCompletePaperScope({},qs.slice(0,1)),true);
+});
+
+test('任务探测等待完整试卷后才调用原有答题流程',async()=>{
+    const c=setup();
+    const task={kind:'hw',groupId:'1',nodeId:'3',name:'模拟试卷'};
+    c.window.location.href='https://example.test/course_paper/mycourse/1/4/3';
+    c.window.location.pathname='/course_paper/mycourse/1/4/3';
+    let fetches=0;
+    let answers=0;
+    Object.assign(c,{
+        hwCompletePaperScope:false,hwQuestionsData:[qs[0]],hwGroupId:'1',hwNodeId:'3',
+        xyAiPageNotStarted:()=>false,xyHwIsLocked:()=>false,xyAiPaperLocked:()=>false,
+        logMsg:()=>{},hwCurrentUrlMatches:()=>true,
+        hwProactiveFetchData:async requireComplete=>{assert.equal(requireComplete,true);fetches++;},
+        xyAiWaitFor:async ready=>{
+            assert.equal(ready(),false);
+            assert.equal(answers,0);
+            c.hwQuestionsData=qs;
+            c.hwCompletePaperScope=true;
+            return ready();
+        },
+        xyAiAutoAnswer:async opts=>{assert.equal(opts.auto,true);answers++;return c.hwQuestionsData.length;}
+    });
+    assert.equal(await c.xyAiQueueRunTask(task),2);
+    assert.equal(fetches,1);
+    assert.equal(answers,1);
+
+    c.sleep=async()=>{c.hwNodeId='99';};
+    c.xyAiWaitFor=async ready=>ready();
+    await assert.rejects(c.xyAiQueueRunTask(task),/试卷已切换/);
+    assert.equal(answers,1);
 });
 test('多选紧凑字母、无效字母、单选多值、缺空、排序不完整',()=>{
     const c=setup();

@@ -59,14 +59,15 @@ test('更新检查恢复缓存提示，拒绝异常响应，超时后可重试',
     }
 });
 
-test('公告播放页和视频对应当前版本',()=>{
+test('公告播放页和视频指向同一版本的演示',()=>{
     const watch = new URL(latest.links.watch.url);
     const video = new URL(latest.links.video.url);
     assert.equal(watch.origin,'https://fieldlu.top');
-    assert.equal(watch.pathname,'/xy-'+latest.version.replaceAll('.',''));
+    const demoVersion = read('README.md').match(/观看 (\d+(?:\.\d+){3}) 宣传片/)[1];
+    assert.equal(watch.pathname,'/xy-'+demoVersion.replaceAll('.',''));
     assert.equal(video.href,watch.href+'.mp4');
     assert.ok(read('README.md').includes(watch.href));
-    const resource = 'docs/hivemind-'+latest.version+'.mp4';
+    const resource = 'docs/hivemind-'+demoVersion+'.mp4';
     assert.equal(fs.readFileSync(path.join(__dirname,'..',resource)).toString('ascii',4,8),'ftyp');
     assert.equal(script.split('/* === XIAOYA HIVEMIND START === */').length,2);
 });

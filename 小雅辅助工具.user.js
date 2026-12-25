@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name 小雅辅助工具（功能最全的小雅脚本）
 // @namespace https://gitee.com/fieldlu/xy-script-assets
-// @version 3.7.7.1
+// @version 3.7.7.2
 // @description 小雅平台交互增强脚本，集成多类快捷能力，适配平台各类常用操作场景。
 // @author Confidential
 // @license AGPL-3.0-or-later
@@ -77,10 +77,29 @@ function xyPaperRoute(url) {
     return {groupId,nodeId,paperId,recordId,isPaper,key:JSON.stringify([groupId,nodeId,paperId,recordId])};
 }
 
-function xyVisiblePaper(questions, data, dom = document) {
+function xyPaperSamplingIds(data) {
     const raw = data.answer_record?.sampling_questions;
-    const ids = new Set((Array.isArray(raw) ? raw : String(raw ?? '').split(','))
-        .map(x => String(x ?? '').trim()).filter(Boolean));
+    return new Set((Array.isArray(raw) ? raw : String(raw ?? '').split(','))
+        .map(id => String(id ?? '').trim()).filter(Boolean));
+}
+
+function xyHasCompletePaperScope(data, questions) {
+    if (!questions.length) return false;
+    const sampled = xyPaperSamplingIds(data);
+    if (!sampled.size) return Number(data.is_sampling) !== 2;
+
+    const loaded = new Set();
+    for (const question of questions) {
+        loaded.add(String(question.id));
+        if (Number(question.type) === 9 && Array.isArray(question.subQuestions)) {
+            for (const child of question.subQuestions) loaded.add(String(child.id));
+        }
+    }
+    return [...sampled].every(id => loaded.has(id));
+}
+
+function xyVisiblePaper(questions, data, dom = document) {
+    const ids = xyPaperSamplingIds(data);
     const order = new Map();
     for (const el of dom.querySelectorAll('div[id^="question_"]')) {
         if (!/^question_\d+$/.test(el.id)) continue;
@@ -152,7 +171,7 @@ function xyChoiceIds(items, raw) {
         } catch (e) { return; }
 
         var PREFIX = 'xygm:';
-        var SCRIPT_VERSION = '3.7.7.1';
+        var SCRIPT_VERSION = '3.7.7.2';
 
         function gmRead(key) {
             try {
@@ -1560,6 +1579,7 @@ function xyChoiceIds(items, raw) {
     
     let hwPaperInfo = { title:'', description:[] };
     let hwQuestionsData = [];
+    let hwCompletePaperScope = false;
     let hwExtractedText = '';
     let hwImageAssets = [];
     let hwPdfQuestions = [];
@@ -1592,6 +1612,7 @@ function xyChoiceIds(items, raw) {
      */
     function hwResetState(reason) {
         if (!hwActiveTaskKey && !hwQuestionsData.length) return;
+        hwCompletePaperScope = false;
         hwQuestionsData = []; hwExtractedText = ''; hwImageAssets = []; hwPdfQuestions = [];
         hwSubmissionResult = { state: 'waiting', message: '等待题目数据加载' };
         hwGroupId = ''; hwNodeId = ''; hwPaperId = ''; hwActiveTaskKey = '';
@@ -10690,10 +10711,10 @@ function xyChoiceIds(items, raw) {
      * 只放安装入口和一句版本说明，避免兜底内容随版本迭代越堆越长、最后没人维护。
      */
     const EMBEDDED_NOTICE = {
-      "title": "3.7.7.1 · 题库上传归属修复",
+      "title": "3.7.7.2 · 任务探测与题库同步",
       "items": [
         "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
-        "修复共享题库上传时缺少账号归属的问题。",
+        "修复任务探测批量答题过早开始的问题，题库新题记录上传脚本版本。",
         "功能演示（3 分 32 秒）：https://fieldlu.top/xy-3771"
       ]
     };
@@ -13183,7 +13204,7 @@ const tid = e.target.getAttribute('data-tid');
      * 副作用：重置并重建 hwQuestionsData/hwImageAssets/hwPdfQuestions 三大数组。
      * [DEEP-DOC]
      */
-    function hwProcessPaperData(json) {
+    function hwProcessPaperData(json, { provisional = false } = {}) {
         if(!json||!json.data||!Array.isArray(json.data.questions)){console.warn('[小雅辅助·作业区] 题目数据结构不完整，已跳过处理',!!json,!!json?.data,!!json?.data?.questions);return;}
         if (!hwIsCurrentPaperPayload(json)) {
             console.warn('[小雅辅助·作业区] 已忽略过期课程的题目响应');
@@ -13204,6 +13225,7 @@ const tid = e.target.getAttribute('data-tid');
             showToast('无法确认本次抽题范围，请打开完整试卷后重试', 'warning');
             return;
         }
+        hwCompletePaperScope = !provisional && xyHasCompletePaperScope(json.data, qs);
         hwQuestionsData=[];hwImageAssets=[];hwPdfQuestions=[];
         let tpl='学习任务单\n按下列题目整理要点，只输出内容本身，不要附带解析或任何说明文字。\n【答案格式】\n单选/判断 → 题号 =>大写字母（如 1 => A）\n多选 → 题号 =>字母，逗号分隔（如 2 => A,C）\n填空 → 题号 =>各空用竖线分隔（如 3 => const | let）\n简答 → 题号 =>完整文字\n匹配 → 题号 =>左:右（如 10 => A:a,d | B:b,c）\n附件题无作答内容。\n\n════════════════════\n以下为题目内容：\n════════════════════\n';
         qs.forEach((q,idx)=>{
@@ -13309,9 +13331,9 @@ const tid = e.target.getAttribute('data-tid');
      * [DEEP-DOC]
      */
     let _hwProactiveNextAt = 0;
-    async function hwProactiveFetchData() {
-        if (_hwProactiveFetching) return;
-        if (hwQuestionsData.length > 0) return;
+    async function hwProactiveFetchData(requireComplete = false) {
+        const ready = () => hwQuestionsData.length > 0 && (!requireComplete || hwCompletePaperScope);
+        if (_hwProactiveFetching || ready()) return;
         /* 失败节流：上一轮拉取未拿到题目时至少间隔 10s 再试，
            防止 scanner 每秒重入造成接口风暴（实测旧版曾 40+ 次连发） */
         if (Date.now() < _hwProactiveNextAt) return;
@@ -13377,7 +13399,7 @@ const tid = e.target.getAttribute('data-tid');
                             };
                             hwGroupId = groupId;
                             hwPaperId = String(paperIdFromRes);
-                            hwProcessPaperData(compatData);
+                            hwProcessPaperData(compatData, { provisional: true });
                         } catch(e) { console.warn('[小雅辅助·作业区] compatData 组包失败:', e); }
                         _hwProactiveFetching = false;
                         return;
@@ -13402,14 +13424,14 @@ const tid = e.target.getAttribute('data-tid');
             let data = null;
             for (let attempt = 0; attempt < 6; attempt++) {
                 if (route.key !== xyPaperRoute(window.location.href).key) return;
-                if (hwQuestionsData.length > 0) { data = true; break; }
+                if (ready()) { data = true; break; }
                 try {
                 const url = `https://${domain}/api/jx-iresource/survey/course/queryStuPaper/v2?paper_id=${encodeURIComponent(paperId)}&group_id=${encodeURIComponent(groupId)}&node_id=${encodeURIComponent(nodeId)}`;
 
                     const res = await xyFetch(url, { headers: { 'Authorization': `Bearer ${token}` } }, 45000);
                     if (!res.ok) console.warn(`[小雅辅助·作业区] 试卷接口返回异常状态 ${res.status}(第${attempt + 1}次)`);
                 } catch(e) { console.warn(`[小雅辅助·作业区] 试卷接口请求失败(第${attempt + 1}次):`, e); }
-                if (hwQuestionsData.length > 0) { data = true; break; } 
+                if (ready()) { data = true; break; }
                 if (attempt < 5) await sleep(200 * Math.pow(2, attempt)); 
             }
             if (data) {
@@ -13424,7 +13446,7 @@ const tid = e.target.getAttribute('data-tid');
             console.warn('[小雅辅助·作业区] 主动拉取题目数据失败', e);
         } finally {
             _hwProactiveFetching = false;
-            if (hwQuestionsData.length === 0) _hwProactiveNextAt = Date.now() + 10000;
+            if (!ready()) _hwProactiveNextAt = Date.now() + 10000;
         }
     }
     /**
@@ -15818,9 +15840,20 @@ const tid = e.target.getAttribute('data-tid');
                 throw Object.assign(new Error('正在跳转真卷页'), { xyHalt: true });
             }
             logMsg(`[全自动] 等待题目加载 ·「${task.name}」`, 'info', true);
-            const ok = await xyAiWaitFor(() => hwQuestionsData.length > 0, 90000, 1000);
-            if (!ok) throw new Error('题目加载超时（90s）');
+            const paperReady = () => hwCompletePaperScope && hwQuestionsData.length > 0 &&
+                String(task.groupId) === String(hwGroupId) && String(task.nodeId) === String(hwNodeId) &&
+                hwCurrentUrlMatches();
+            const ok = await xyAiWaitFor(() => {
+                if (paperReady()) return true;
+                const route = xyPaperRoute(window.location.href);
+                if (route.groupId === String(task.groupId) && route.nodeId === String(task.nodeId)) {
+                    void hwProactiveFetchData(true);
+                }
+                return false;
+            }, 90000, 1000);
+            if (!ok) throw new Error('未能确认本次试卷的完整题目范围，请打开试卷后重试');
             await sleep(1200);  /* 等图片资产/元数据补齐 */
+            if (!paperReady()) throw new Error('试卷已切换或题目范围发生变化，请重新探测');
             return await xyAiAutoAnswer({ auto: true });
         } else {
             logMsg(`[全自动] 连接讨论区 ·「${task.name}」`, 'info', true);
@@ -21398,7 +21431,7 @@ var XYExport = (function (Hinote) {  'use strict';
                         var entries = part.map(function (entry) {
                             return Object.assign({}, entry, { client: client });
                         });
-                        return gmRequest({ method: 'POST', url: url, headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' }, body: JSON.stringify({ entries: entries }) })
+                        return gmRequest({ method: 'POST', url: url, headers: { 'Content-Type': 'application/json', 'User-Agent': 'Mozilla/5.0' }, body: JSON.stringify({ entries: entries, script_version: SCRIPT_VERSION }) })
                             .then(function (res) {
                                 checkOk(res, 'Worker 写入');
                                 // Worker 返回 {ok,accepted,sent,dropped}：accepted=真实新增数（重复键忽略），
