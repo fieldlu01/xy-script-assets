@@ -1326,7 +1326,8 @@
     return box;
   }
 
-  let forumConsent = false, leaveChat = null;
+  const FORUM_LEGAL_VERSION = '3.7.8.1';
+  let forumConsent = gmRead('forum_consent_v1', '') === FORUM_LEGAL_VERSION, leaveChat = null;
   function renderNotes() {
     const div=(className,...kids)=>element('div',{className},...kids);
     if (!forumConsent) {
@@ -1334,6 +1335,7 @@
       const enter=button('同意协议并进入聊天室',()=>{
         if(!agree.checked)return;
         forumConsent=true;
+        gmWrite('forum_consent_v1', FORUM_LEGAL_VERSION);
         setTab('notes');
       },{primary:true,disabled:true});
       agree.addEventListener('change',()=>{enter.disabled=!agree.checked;});
@@ -1356,7 +1358,7 @@
     const legalDrawer=div('legal-drawer',
       buildForumLegal(),
       div('legal-actions',
-        button('撤回同意并退出',()=>{forumConsent=false;if(leaveChat){leaveChat();leaveChat=null;}setTab('notes');}),
+        button('撤回同意并退出',()=>{forumConsent=false;gmWrite('forum_consent_v1','');if(leaveChat){leaveChat();leaveChat=null;}setTab('notes');}),
         button('收起',()=>{legalDrawer.hidden=true;})));
     legalDrawer.hidden=true;
     const bar=div('bar',element('b',{},'小雅聊天室'),status,button('协议',()=>{legalDrawer.hidden=!legalDrawer.hidden;}),button('刷新',()=>run()));
@@ -1464,7 +1466,7 @@
       try{
         const {token,hash}=await currentXiaoyaIdentity();
         if(closed||turn!==rev)return;
-        if(session&&session!==hash){forumConsent=false;setTab('notes');return;}
+        if(session&&session!==hash){forumConsent=false;gmWrite('forum_consent_v1','');setTab('notes');return;}
         const cursor=action==='older'?Math.min(...records.keys()):null;
         const data=await requestJson(CLOUD_DEFAULTS.url+'/functions/v1/hm-forum',{
           method:'POST',headers:{apikey:CLOUD_DEFAULTS.key},body:{site:host,token,roleBadges:true,op:write?action:'list',target,cursor,body:action==='post'?body:member}
@@ -25915,7 +25917,7 @@ function buildPlatformAnswer(q, raw) {
                 for (var j = 0; j < added.length; j++) {
                     var node = added[j];
                     if (!node || node.nodeType !== 1) continue;
-                    if (node.id === 'xys-safety' || node.id === 'xys-panel') continue;
+                    if (node.id === 'xys-safety' || node.id === 'xys-panel' || node.id === 'xy-super-console' || (node.closest && node.closest('#xy-super-console, #xys-safety, #xys-panel'))) continue;
                     var t = node.textContent || '';
                     if (t.length > 3000) t = t.slice(0, 3000);
                     for (var k = 0; k < SAFETY_WORDS.length; k++) {
