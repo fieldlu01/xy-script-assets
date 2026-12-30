@@ -1091,13 +1091,16 @@
     .room .admin-badge{display:inline-block;margin-right:5px;padding:0 5px;border-radius:5px;background:#6045c9;color:white;font-size:11px;font-weight:700}
     .room .mutelist{max-height:120px;overflow:auto;background:var(--surface);padding:6px 12px;border-bottom:1px solid var(--line)}
     .room .mutelist .row{justify-content:space-between}
-    .legal-box{max-height:230px;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:11.5px;line-height:1.6;color:var(--text);display:flex;flex-direction:column;gap:6px;scrollbar-width:thin}
-    .legal-h{font-weight:700;color:var(--text);margin-top:4px;font-size:12px}
-    .legal-h:first-child{margin-top:0}
+    .legal-summary{background:var(--soft);border-radius:8px;padding:9px 12px;font-size:12px;line-height:1.65;color:var(--text);display:flex;flex-direction:column;gap:4px}
+    .legal-box{max-height:250px;overflow:auto;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);font-size:12px;line-height:1.7;color:var(--text);display:flex;flex-direction:column;gap:8px;scrollbar-width:thin}
+    .legal-sec{display:flex;flex-direction:column;gap:5px}
+    .legal-sec+.legal-sec{border-top:1px solid var(--line);padding-top:10px;margin-top:2px}
+    .legal-h{font-weight:700;color:var(--text);font-size:12.5px}
     .legal-p{margin:0;color:var(--muted)}
-    .legal-check{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.5;cursor:pointer;user-select:none;color:var(--text)}
+    .legal-check{display:flex;align-items:flex-start;gap:9px;padding:10px 12px;border-radius:8px;background:var(--soft);font-size:12px;line-height:1.55;cursor:pointer;user-select:none;color:var(--text)}
     .legal-check input{margin-top:2px;flex:none;width:14px;height:14px;accent-color:var(--accent)}
-    .legal-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .legal-actions{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .legal-actions button{min-height:38px;border-radius:8px;font-size:12.5px;justify-content:center;text-align:center}
     .room .legal-drawer{background:var(--surface);padding:10px 13px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
     .room .legal-drawer .legal-box{max-height:190px}
     .room .legal-drawer button{border:1px solid var(--line);color:var(--text);padding:5px 10px}
@@ -1320,8 +1323,9 @@
     ];
     const box = element('div', { className: 'legal-box', role: 'region', 'aria-label': '用户协议与隐私条款' });
     for (const [heading, paras] of sections) {
-      box.append(element('div', { className: 'legal-h' }, heading));
-      for (const text of paras) box.append(element('p', { className: 'legal-p' }, text));
+      const sec = element('div', { className: 'legal-sec' }, element('div', { className: 'legal-h' }, heading));
+      for (const text of paras) sec.append(element('p', { className: 'legal-p' }, text));
+      box.append(sec);
     }
     return box;
   }
@@ -1342,7 +1346,11 @@
       const decline=button('不同意，返回小雅工具',()=>selectWorkspace(false));
       return card(
         element('h3',{},'小雅聊天室 · 用户协议与隐私条款'),
-        muted('版本 v3.7.8.1 · 生效日期 2026-12-30 · 请完整阅读后再决定是否使用，不同意请勿进入。'),
+        muted('版本 v3.7.8.1 · 生效日期 2026-12-30 · 仅需确认一次，可随时撤回。'),
+        div('legal-summary',
+          element('div',{},'• 仅做一次只读账号核验，不保存 token 或姓名/学号/邮箱。'),
+          element('div',{},'• 发言使用不可逆匿名昵称，所有登录用户公开可见。'),
+          element('div',{},'• 不同意请返回「小雅工具」，不影响其他功能使用。')),
         buildForumLegal(),
         element('label',{className:'legal-check'},
           agree,
@@ -13061,24 +13069,12 @@ function xyChoiceIds(items, raw) {
       "version": "3.7.8.1",
       "updatedAt": "2026-12-30",
       "items": [
-        "▌一、协议生效与自愿原则",
-        "本聊天室为开源个人学习工具（AGPL-3.0-or-later）附带的非营利实验模块，与小雅平台及任何高校无官方隶属关系。",
-        "点击「同意」账号核验或以任何方式浏览、发言、点赞、回复，即视为完全接受本协议；如不同意任何条款，请切勿同意核验、切勿使用聊天室（不影响「小雅工具」其他功能）。",
-        "未满 18 周岁请在法定监护人阅读并同意后使用。",
-        "▌二、发言规范与法律责任",
-        "所有消息对登录用户公开可见，您对本人发言独立承担全部法律责任。",
-        "严禁发布：违法涉政/暴恐/赌毒/色情低俗；辱骂网暴/开盒侵权；个人敏感信息（姓名、学号、手机、住址、密码、Token、验证码）；外链、二维码、广告引流、替考代写刷课或买卖答案账号。",
-        "违规内容将被自动拦截，超管有权不经通知直接删帖或禁言，并依法配合有关机关核查。",
-        "▌三、隐私条款与完整技术公开",
-        "① 身份核验：同意后通过 HTTPS 将本校小雅域名（限定 *.ai-augmented.com 且排除公共子域）与登录 token 发往 Supabase（新加坡 ap-southeast-1）Edge Function（hm-forum），仅向本校 /api/jx-auth/oauth2/info 做一次只读校验（9 秒超时、禁重定向）提取 user_id；绝不保存、记录、共享或回传 token、密码、姓名、学号、邮箱、手机、IP 或设备指纹。",
-        "② 不可逆匿名：仅在内存中对 forum-v1:<小雅域名>:<user_id> 做单向 SHA-256 哈希生成 64 位 actor 并映射唯一四字中文昵称，校验后即丢弃原始 user_id，无法反推真实身份。",
-        "③ 数据隔离：存于独立非公开 Schema hm_forum（仅 5 张表：members/posts/likes/limits/mod_log），全表开启 RLS 并对 public/anon/authenticated 全撤权，仅 service_role 经受控 RPC（hm_forum_v1/hm_forum_gate/hm_forum_context）读写。",
-        "④ 留存与删除权：单条限 300 字；可随时撤回或删除本人消息，均清空正文且不留历史备份；停用并清除本地存储（仅存同意开关与界面状态）即撤回后续核验授权。",
-        "⑤ 审核与防刷：写入前经 NFC/NFKC、繁简（opencc-js）、同形字与拼音（pinyin-pro）归一化及 90 秒跨条拼接检测；分钟滚动哈希桶限流（60 次/分、写间隔 1 秒、发帖 10 秒、10 分钟去重、2 分钟多号刷屏拦截，不存凭证）；超管操作记入 mod_log（仅昵称/操作/目标/时间）；打开聊天室时每 8 秒轮询。",
-        "▌四、免责声明、举报与支持",
-        "本工具按现状（AS-IS）免费提供，不作持续可用性或数据永久保存担保；因第三方服务故障、额度耗尽或不可抗力所致中断/丢失不承担赔偿责任。作者保留随时修订条款或关停服务的权利，公示后继续使用即视为同意。",
-        "发言仅代表用户个人观点；发现违法侵权请点顶部「反馈」举报。本条款适用中华人民共和国法律，部分无效不影响其余条款。",
-        "操作提示：Enter 发送、Shift + Enter 换行。题库免费开放（受每日存储额度限制），自愿打赏：https://afdian.com/a/blankarios ｜ 作者主页：https://fieldlu.top/"
+        "【协议与自愿原则】本聊天室为开源个人工具（AGPL-3.0）附带的非营利实验模块，与小雅平台及高校无关。点击同意或使用即接受协议，不同意请勿进入（不影响「小雅工具」其他功能）；未满 18 周岁须经监护人同意。",
+        "【发言规范与责任】消息对所有登录用户公开，发言者自负法律责任。严禁违法涉政、暴恐赌毒色情、辱骂网暴开盒、个人敏感信息（姓名/学号/手机/住址/密码/Token）、外链引流及替考代写买卖账号；违规自动拦截，超管有权删帖或禁言。",
+        "【技术公开·核验与匿名】HTTPS 发往 Supabase（新加坡）Edge Function（hm-forum），仅向本校 /api/jx-auth/oauth2/info 只读校验提取 user_id，绝不保存或记录 token、密码及个人资料；内存中以 SHA-256 单向哈希生成不可逆匿名昵称后立即丢弃 user_id。",
+        "【技术公开·隔离与审核】数据存于独立非公开 Schema hm_forum（全表 RLS + 公共角色全撤权，仅受控 RPC 访问）。单条限 300 字，撤回/删除清空正文无备份；写入前经繁简/同形字/拼音/跨条拼接检测与滚动哈希桶限流，超管操作记入审计日志；打开时每 8 秒轮询。",
+        "【免责与撤回】按现状（AS-IS）免费提供，不担保永久可用或数据不丢；作者可随时修订条款或关停服务。可随时在聊天室顶部「协议」中查阅完整条款或一键「撤回同意并退出」；举报请点顶部「反馈」。",
+        "【支持与主页】Enter 发送，Shift + Enter 换行。题库免费开放（受每日存储额度限制），自愿打赏：https://afdian.com/a/blankarios ｜ 作者主页：https://fieldlu.top/"
       ]
     };
     /** 一键互动组合拳：串行执行 autoLikeAction + autoReplyAction（点赞完再回
