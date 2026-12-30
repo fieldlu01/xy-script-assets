@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name 小雅辅助工具（功能最全的小雅脚本）
 // @namespace https://gitee.com/fieldlu/xy-script-assets
-// @version 3.7.7.2
+// @version 3.7.7.3
 // @description 小雅平台交互增强脚本，集成多类快捷能力，适配平台各类常用操作场景。
 // @author Confidential
 // @license AGPL-3.0-or-later
@@ -171,7 +171,7 @@ function xyChoiceIds(items, raw) {
         } catch (e) { return; }
 
         var PREFIX = 'xygm:';
-        var SCRIPT_VERSION = '3.7.7.2';
+        var SCRIPT_VERSION = '3.7.7.3';
 
         function gmRead(key) {
             try {
@@ -10711,18 +10711,18 @@ function xyChoiceIds(items, raw) {
      * 只放安装入口和一句版本说明，避免兜底内容随版本迭代越堆越长、最后没人维护。
      */
     const EMBEDDED_NOTICE = {
-      "title": "3.7.7.2 · 任务探测与题库同步",
+      "title": "3.7.7.3 · 打赏入口更新",
       "items": [
         "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
-        "任务探测等待完整题目，并按编号处理简答题的多个小问。题库新题记录上传脚本版本。",
-        "功能演示（3 分 32 秒）：https://fieldlu.top/xy-3772"
+        "「打赏作者」改为直接打开作者的爱发电主页。",
+        "更新记录：https://gitee.com/fieldlu/xy-script-assets/blob/main/CHANGELOG.md"
       ]
     };
     const EMBEDDED_COMMUNITY = {
       "title": "反馈与支持",
       "items": [
         "遇到问题或想提建议？点击顶部「反馈」，附上页面名称和问题描述。",
-        "题库免费开放，受存储服务每日额度限制。想支持维护，可点击「打赏作者」前往爱发电。",
+        "题库免费开放，受存储服务每日额度限制。自愿打赏：https://afdian.com/a/blankarios",
         "作者主页：https://fieldlu.top/"
       ]
     };
@@ -18552,7 +18552,7 @@ var XYExport = (function (Hinote) {  'use strict';
                     <div id="xy-seg-zone" class="xy-seg-item active" title="当前区域">小雅引擎</div>
                     <div id="xy-seg-feedback" class="xy-seg-item" title="反馈问题或建议">反馈</div>
                     <div id="xy-seg-update" class="xy-seg-item" title="检查脚本更新">↻ 检查更新<span class="xy-seg-dot"></span></div>
-                    <a id="xy-support" class="xy-seg-item" href="https://ifdian.net/order/create?user_id=6b228f64179c11f197c25254001e7c00&amp;remark=&amp;affiliate_code=" target="_blank" rel="noopener noreferrer" title="在爱发电打赏作者（新窗口打开）">打赏作者</a>
+                    <a id="xy-support" class="xy-seg-item" href="https://afdian.com/a/blankarios" target="_blank" rel="noopener noreferrer" title="在爱发电打赏作者（新窗口打开）">打赏作者</a>
                 </div>
             </div>
 

@@ -7,6 +7,7 @@ const script = read('小雅辅助工具.user.js');
 const latest = JSON.parse(read('xy-script.latest.json'));
 
 test('脚本版本、安装链接、文档及双栏公告一致',()=>{
+    assert.ok(script.includes('href="https://afdian.com/a/blankarios"'));
     assert.equal(script.match(/@version\s+(\S+)/)[1],latest.version);
     assert.equal(script.match(/@downloadURL\s+(\S+)/)[1],latest.installUrl);
     assert.equal(latest.links.install.url,latest.installUrl);
@@ -62,12 +63,12 @@ test('更新检查恢复缓存提示，拒绝异常响应，超时后可重试',
 test('公告播放页和视频指向同一版本的演示',()=>{
     const watch = new URL(latest.links.watch.url);
     const video = new URL(latest.links.video.url);
-    assert.equal(watch.origin,'https://fieldlu.top');
-    const demoVersion = read('README.md').match(/观看 (\d+(?:\.\d+){3}) 宣传片/)[1];
-    assert.equal(watch.pathname,'/xy-'+demoVersion.replaceAll('.',''));
-    assert.equal(video.href,watch.href+'.mp4');
-    assert.ok(read('README.md').includes(watch.href));
+    const demoVersion = read('README.md').match(/录制于 (\d+(?:\.\d+){3})/)[1];
+    const root = 'https://gitee.com/fieldlu/xy-script-assets/';
     const resource = 'docs/hivemind-'+demoVersion+'.mp4';
+    assert.equal(watch.href,root+'blob/main/'+resource);
+    assert.equal(video.href,root+'raw/main/'+resource);
+    assert.ok(read('README.md').includes(watch.href));
     assert.equal(fs.readFileSync(path.join(__dirname,'..',resource)).toString('ascii',4,8),'ftyp');
     assert.equal(script.split('/* === XIAOYA HIVEMIND START === */').length,2);
 });

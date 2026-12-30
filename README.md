@@ -2,11 +2,13 @@
 
 小雅平台交互增强脚本，集成多类快捷能力，适配平台各类常用操作场景。
 
-平台：`whut.ai-augmented.com` · 当前版本 **3.7.7.2** · 协议 AGPL-3.0
+平台：`whut.ai-augmented.com` · 当前版本 **3.7.7.3** · 协议 AGPL-3.0
 
 ### [课件阅读与札记的使用说明](https://fieldlu.top/post/xiaoya-panel-update-notes)
 
-已安装此前的 3.7.7.2 或 3.7.7.3 的用户，请从本页安装入口手动覆盖，再刷新课程页。
+[课件功能演示（录制于 3.7.7.2）](https://gitee.com/fieldlu/xy-script-assets/blob/main/docs/hivemind-3.7.7.2.mp4)
+
+若已安装早期同号的 3.7.7.3 测试稿，请从本页安装入口手动覆盖，再刷新课程页。
 
 在「云中锦书」中点击「立即更新」安装新版。
 
@@ -19,7 +21,7 @@
 AI 需配置模型，生成时会向所选服务商发送课件文字或画面。请仅处理有权分享的内容。开启公开互动后会向共脑云服务发送小雅登录凭证核验身份。评论与脱敏作者标识公开可读，请勿填写个人信息。共脑模块版本为 1.7.1。
 
 
-[打赏作者 · 爱发电](https://ifdian.net/order/create?user_id=6b228f64179c11f197c25254001e7c00&remark=&affiliate_code=) · [安装](#安装) · [功能](#功能) · [使用说明](#使用说明) · [更新记录](#更新记录) · [开源协议](#开源协议与第三方许可)
+[打赏作者 · 爱发电](https://afdian.com/a/blankarios) · [安装](#安装) · [功能](#功能) · [使用说明](#使用说明) · [更新记录](#更新记录) · [开源协议](#开源协议与第三方许可)
 
 ---
 
@@ -81,7 +83,7 @@ AI 需配置模型，生成时会向所选服务商发送课件文字或画面�
 
 ```json
 {
-  "version": "3.7.7.2",
+  "version": "3.7.7.3",
   "links": {
     "install": { "url": "https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js", "openIn": "newTab" },
     "release": { "url": "https://gitee.com/fieldlu/xy-script-assets", "openIn": "newTab" }
@@ -129,7 +131,7 @@ Markdown 转 Word 由两个 CDN 库支撑，通过 `@require` 交由脚本管理
 
 ## 更新记录
 
-当前版本 **3.7.7.2**（2026-12-25）
+当前版本 **3.7.7.3**（2026-12-30）
 
 | 版本 | 日期 | 要点 |
 | --- | --- | --- |
