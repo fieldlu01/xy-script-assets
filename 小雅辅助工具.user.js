@@ -1477,7 +1477,7 @@
         if(session&&session!==hash){forumConsent=false;gmWrite('forum_consent_v1','');setTab('notes');return;}
         const cursor=action==='older'?Math.min(...records.keys()):null;
         const data=await requestJson(CLOUD_DEFAULTS.url+'/functions/v1/hm-forum',{
-          method:'POST',headers:{apikey:CLOUD_DEFAULTS.key},body:{site:host,token,roleBadges:true,op:write?action:'list',target,cursor,body:action==='post'?body:member}
+          method:'POST',headers:{apikey:CLOUD_DEFAULTS.key,'x-region':'ap-northeast-2'},body:{site:host,token,roleBadges:true,op:write?action:'list',target,cursor,body:action==='post'?body:member}
         });
         if(closed||turn!==rev)return;
         if(data.error)throw new Error(({invalid:'请检查敏感词、纯符号或超长内容',rate:action==='post'?'发言请间隔 10 秒':'操作太快，请稍后重试',duplicate:'10 分钟内请勿重复发送',missing:'消息已被删除或撤回',muted:'你已被禁言，暂时不能发送或回复消息',forbidden:'当前账号无权执行此操作'})[data.error]||'操作失败');
