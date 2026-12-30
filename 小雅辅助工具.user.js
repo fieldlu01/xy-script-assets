@@ -1973,10 +1973,11 @@
 
   function renderSettings() {
     const ai = gmRead('ai', AI_DEFAULTS);
-    const base = input('url', { value: ai.url, maxlength: '500' });
-    const key = input('password', { placeholder: ai.key ? '已保存。留空可保留' : '粘贴 API Key',
-      autocomplete: 'off', maxlength: '1000' });
-    const model = input('text', { value: ai.model, maxlength: '160' });
+    const base = input('url', { value: ai.url, autocomplete: 'off', maxlength: '500' });
+    const key = input('text', { placeholder: ai.key ? '已保存。留空可保留' : '粘贴 API Key',
+      autocomplete: 'off', spellcheck: 'false', 'data-lpignore': 'true', 'data-1p-ignore': 'true',
+      style: '-webkit-text-security:disc;text-security:disc;', maxlength: '1000' });
+    const model = input('text', { value: ai.model, autocomplete: 'off', maxlength: '160' });
     const aiConfig = () => {
       const name = bounded(model.value, 160);
       if (!name) throw new Error('请输入模型名');
