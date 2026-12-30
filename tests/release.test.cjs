@@ -19,6 +19,7 @@ test('脚本版本、安装链接、文档及双栏公告一致',()=>{
         assert.equal(board.updatedAt,latest.updatedAt,file);
         const embedded = script.split('const EMBEDDED_'+key+' = ')[1].split(/;\r?\n/)[0];
         const fallback = JSON.parse(embedded);
+        assert.deepEqual(fallback,board,file);
         for (const item of [board,fallback]) {
             assert.ok(typeof item.title==='string' && Array.isArray(item.items) && item.items.every(v=>typeof v==='string'),file);
         }
@@ -71,4 +72,20 @@ test('公告播放页和视频指向同一版本的演示',()=>{
     assert.ok(read('README.md').includes(watch.href));
     assert.equal(fs.readFileSync(path.join(__dirname,'..',resource)).toString('ascii',4,8),'ftyp');
     assert.equal(script.split('/* === XIAOYA HIVEMIND START === */').length,2);
+});
+
+test('学习社区发布入口与升级提醒',()=>{
+    assert.ok(latest.notes.join(' ').includes('学习社区'));
+    assert.ok(script.includes("notes: '交流', ai: '精读'"));
+    assert.ok(script.includes("if (firstMount) selectWorkspace(true)"));
+    assert.ok(script.includes("!wasOpen) setTab('notes')"));
+    assert.ok(script.includes('/functions/v1/hm-forum'));
+    assert.ok(read('notice_new.json').includes(latest.links.watch.url));
+    assert.ok(read('notice_new2.json').includes('聊天室'));
+    const preview='docs/community-'+latest.version+'.png';
+    assert.ok(read('README.md').includes(preview));
+    assert.ok(fs.statSync(path.join(__dirname,'..',preview)).size>1000);
+    const vm=require('node:vm'),ctx={};
+    vm.runInNewContext(script.slice(script.indexOf('function compareVersion('),script.indexOf('\n    }',script.indexOf('function compareVersion('))+6),ctx);
+    for(const old of ['3.7.7.3','3.7.7.12'])assert.equal(ctx.compareVersion(latest.version,old)>0,true);
 });

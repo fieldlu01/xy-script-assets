@@ -1,5 +1,5 @@
 {
-  "version": "3.7.7.3",
+  "version": "3.7.8.0",
   "updatedAt": "2026-12-30",
   "installUrl": "https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
   "links": {
@@ -12,15 +12,17 @@
       "openIn": "newTab"
     },
     "video": {
-      "url": "https://gitee.com/fieldlu/xy-script-assets/raw/main/docs/hivemind-3.7.7.2.mp4",
+      "url": "https://gitee.com/fieldlu/xy-script-assets/raw/main/docs/hivemind-3.7.8.0.mp4",
       "openIn": "newTab"
     },
     "watch": {
-      "url": "https://gitee.com/fieldlu/xy-script-assets/blob/main/docs/hivemind-3.7.7.2.mp4",
+      "url": "https://gitee.com/fieldlu/xy-script-assets/blob/main/docs/hivemind-3.7.8.0.mp4",
       "openIn": "newTab"
     }
   },
   "notes": [
-    "「打赏作者」改为直接打开作者的爱发电主页。"
+    "学习社区上线！不用打开课件，在任意小雅页面打开面板，默认进入「交流」。",
+    "同意核验后，用固定中文昵称参与全站聊天。支持引用回复、点赞、撤回、删除和查看历史消息。",
+    "原有功能都在「小雅工具」。精读、研习和更多设置在「学习社区」顶部。"
   ]
 }

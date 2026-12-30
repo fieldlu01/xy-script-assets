@@ -58,3 +58,7 @@
 - 作者：101arrowz
 - 许可证：MIT License
 - 用途：课件 ZIP 打包（转 PDF 打包功能）
+
+## 学习社区（3.7.8.0）
+
+聊天室界面交互参考 [Chatscope](https://github.com/chatscope/chat-ui-kit-react) 与 [vue-advanced-chat](https://github.com/advanced-chat/vue-advanced-chat)。用户脚本未打包这两套组件。服务端内容审核使用 [OpenCC-JS](https://github.com/nk2028/opencc-js) 和 [pinyin-pro](https://github.com/zh-lx/pinyin-pro) 处理繁简与拼音，相关依赖在服务端运行。
