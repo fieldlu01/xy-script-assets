@@ -12984,15 +12984,16 @@ function xyChoiceIds(items, raw) {
       "version": "3.7.8.0"
     };
     const EMBEDDED_COMMUNITY = {
-      "title": "聊天室使用指南与反馈",
+      "title": "聊天室隐私条款、用户协议与技术公开",
       "version": "3.7.8.0",
       "updatedAt": "2026-12-30",
       "items": [
-        "登录后同意账号核验即可聊天。所有登录用户可见，请勿发送个人信息、外链、广告或政治话题。",
-        "按 Enter 发送，Shift + Enter 换行。消息下方可点赞、回复。自己的消息还可撤回或删除。",
-        "遇到问题或想提建议？点击顶部「反馈」，附上页面名称和问题描述。",
-        "题库免费开放，受存储服务每日额度限制。自愿打赏：https://afdian.com/a/blankarios",
-        "作者主页：https://fieldlu.top/"
+        "【用户协议｜请先阅读】使用学习社区聊天室即表示您已阅读并完全同意本隐私条款与用户协议。如不同意其中任何条款，请勿同意账号核验、请勿使用聊天室（不影响「小雅工具」其他功能）；仅在您完全同意时再使用。",
+        "【发言规范】聊天室对所有登录用户公开可见。禁止发送个人信息（姓名、学号、手机、住址、验证码等）、外链、二维码、广告引流、涉政及辱骂违规内容。按 Enter 发送、Shift + Enter 换行，支持点赞、回复及撤回/删除本人消息。",
+        "【技术公开① 身份核验】同意后，前端通过 HTTPS 将当前小雅域名（*.ai-augmented.com）与登录 token 发往托管于 Supabase（新加坡 ap-southeast-1）的 Edge Function（hm-forum），服务端仅向您本校小雅接口 /api/jx-auth/oauth2/info 做一次只读校验获取 user_id，不保存、不记录、不回传 token、密码、姓名、学号或邮箱。",
+        "【技术公开② 匿名与隔离】服务端仅对 forum-v1:<小雅域名>:<user_id> 做单向 SHA-256 哈希生成 64 位 actor 标识并分配唯一四字中文昵称，校验后丢弃原始 user_id，无法反推真实身份。数据存于独立非公开 Schema hm_forum（表 members/posts/likes/limits/mod_log），全表开启 RLS 并撤销 public/anon/authenticated 全部权限，仅 service_role 经受控 RPC 访问。",
+        "【技术公开③ 存储、审核与防刷】消息正文（≤300 字）、引用与点赞存库；撤回或删除会清空正文且不留历史备份。写入前经服务端繁简/同形字/拼音归一化、违禁词/联系方式/外链/涉政及跨条拼接检测；防刷按分钟滚动哈希桶限流（每分钟≤60 次请求、发帖间隔 10 秒、10 分钟去重），不存会话凭证；超管操作记入 mod_log 审计日志；打开聊天室时每 8 秒轮询新消息。",
+        "【反馈与支持】遇到问题请点顶部「反馈」。题库免费开放，受存储每日额度限制，自愿打赏：https://afdian.com/a/blankarios ｜ 作者主页：https://fieldlu.top/"
       ]
     };
     /** 一键互动组合拳：串行执行 autoLikeAction + autoReplyAction（点赞完再回
