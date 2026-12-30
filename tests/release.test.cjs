@@ -65,10 +65,10 @@ test('公告播放页和视频指向同一版本的演示',()=>{
     const watch = new URL(latest.links.watch.url);
     const video = new URL(latest.links.video.url);
     const demoVersion = read('README.md').match(/录制于 (\d+(?:\.\d+){3})/)[1];
-    const root = 'https://gitee.com/fieldlu/xy-script-assets/';
+    const root = 'https://video.fieldlu.top/';
     const resource = 'docs/hivemind-'+demoVersion+'.mp4';
-    assert.equal(watch.href,root+'blob/main/'+resource);
-    assert.equal(video.href,root+'raw/main/'+resource);
+    assert.equal(watch.href,root);
+    assert.equal(video.href,root+'xiaoya-'+demoVersion+'.mp4');
     assert.ok(read('README.md').includes(watch.href));
     assert.equal(fs.readFileSync(path.join(__dirname,'..',resource)).toString('ascii',4,8),'ftyp');
     assert.equal(script.split('/* === XIAOYA HIVEMIND START === */').length,2);

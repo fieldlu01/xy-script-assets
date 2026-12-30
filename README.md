@@ -1,6 +1,6 @@
 # 小雅辅助工具
 
-**3.7.8.0 学习社区上线** · [安装最新版](https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js) · [观看聊天室演示（录制于 3.7.8.0）](https://gitee.com/fieldlu/xy-script-assets/blob/main/docs/hivemind-3.7.8.0.mp4)
+**3.7.8.0 学习社区上线** · [安装最新版](https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js) · [在线观看聊天室演示（录制于 3.7.8.0）](https://video.fieldlu.top/)
 
 平台 `whut.ai-augmented.com` · 当前版本 **3.7.8.0** · AGPL-3.0
 

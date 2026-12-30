@@ -12981,7 +12981,7 @@ function xyChoiceIds(items, raw) {
         "学习社区上线！不用打开课件，在任意小雅页面打开面板，默认进入「交流」。",
         "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
         "更新后刷新小雅页面，点击「学习社区 → 交流」即可参与。",
-        "查看演示：https://gitee.com/fieldlu/xy-script-assets/blob/main/docs/hivemind-3.7.8.0.mp4",
+        "查看演示：https://video.fieldlu.top/",
         "更新记录：https://gitee.com/fieldlu/xy-script-assets/blob/main/CHANGELOG.md"
       ],
       "version": "3.7.8.0"
@@ -13010,7 +13010,7 @@ function xyChoiceIds(items, raw) {
         let match;
         while ((match = urlRe.exec(text)) !== null) {
             parts.push(escapeHtml(text.slice(lastIdx, match.index)));
-            parts.push(`<a href="${match[0]}" target="_blank" rel="noopener" style="color:${T('#818cf8','#4f46e5')}; text-decoration:underline; overflow-wrap:anywhere; word-break:break-word;" onclick="event.stopPropagation()">${escapeHtml(match[0].endsWith('.user.js') ? '下载安装脚本 ↗' : match[0].startsWith('https://fieldlu.top/xy-3770') ? '观看新版宣传片 ↗' : match[0])}</a>`);
+            parts.push(`<a href="${match[0]}" target="_blank" rel="noopener" style="color:${T('#818cf8','#4f46e5')}; text-decoration:underline; overflow-wrap:anywhere; word-break:break-word;" onclick="event.stopPropagation()">${escapeHtml(match[0].endsWith('.user.js') ? '下载安装脚本 ↗' : match[0] === 'https://video.fieldlu.top/' ? '在线播放 20 秒演示 ↗' : match[0])}</a>`);
             lastIdx = urlRe.lastIndex;
         }
         parts.push(escapeHtml(text.slice(lastIdx)));
