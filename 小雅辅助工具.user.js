@@ -2190,7 +2190,6 @@
     observedPanel?.removeAttribute('data-hm-workspace');
     panelObserver?.disconnect();
     hostControls?.abort();
-    const firstMount = !observedPanel;
     observedPanel = hostPanel;
     hostControls = new AbortController();
     userModeStyle(hostPanel);
@@ -2208,7 +2207,6 @@
       if(queued)selectWorkspace(true);
       syncHostSwitch();
     }
-    if (firstMount) selectWorkspace(true);
     hostPanel.toggleAttribute('data-hm-workspace', state.workspace);
     hostPanel.addEventListener('click', safe(event => {
       if (event.target.closest('#xy-overview-open, #xy-seg-zone')) selectWorkspace(false);
@@ -12978,11 +12976,10 @@ function xyChoiceIds(items, raw) {
       "title": "3.7.8.0 · 学习社区上线",
       "updatedAt": "2026-12-30",
       "items": [
-        "学习社区上线！不用打开课件，在任意小雅页面打开面板，默认进入「交流」。",
+        "学习社区上线！不用打开课件，在任意小雅页面打开面板，点击「学习社区」即可进入「交流」。",
         "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
         "更新后刷新小雅页面，点击「学习社区 → 交流」即可参与。",
-        "查看演示：https://video.fieldlu.top/",
-        "更新记录：https://gitee.com/fieldlu/xy-script-assets/blob/main/CHANGELOG.md"
+        "查看演示：https://video.fieldlu.top/"
       ],
       "version": "3.7.8.0"
     };

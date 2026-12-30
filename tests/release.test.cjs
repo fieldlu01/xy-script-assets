@@ -77,7 +77,7 @@ test('公告播放页和视频指向同一版本的演示',()=>{
 test('学习社区发布入口与升级提醒',()=>{
     assert.ok(latest.notes.join(' ').includes('学习社区'));
     assert.ok(script.includes("notes: '交流', ai: '精读'"));
-    assert.ok(script.includes("if (firstMount) selectWorkspace(true)"));
+    assert.ok(!script.includes("if (firstMount) selectWorkspace(true)"));
     assert.ok(script.includes("!wasOpen) setTab('notes')"));
     assert.ok(script.includes('/functions/v1/hm-forum'));
     assert.ok(read('notice_new.json').includes(latest.links.watch.url));
