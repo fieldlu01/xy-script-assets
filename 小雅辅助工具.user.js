@@ -2,7 +2,7 @@
 // @name 小雅辅助工具（功能最全的小雅脚本）
 // @namespace https://gitee.com/fieldlu/xy-script-assets
 // @version 3.7.8.0
-// @description 小雅学习社区与课程工具。全站匿名聊天室、课件精读、研习、课程资料与作业导出。
+// @description 小雅平台交互增强脚本，集成多类快捷能力，适配平台各类常用操作场景。
 // @author Confidential
 // @license AGPL-3.0-or-later
 // @source https://gitee.com/fieldlu/xy-script-assets
