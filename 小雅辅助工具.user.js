@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name 小雅辅助工具（功能最全的小雅脚本）
 // @namespace https://gitee.com/fieldlu/xy-script-assets
-// @version 3.7.8.0
+// @version 3.7.8.1
 // @description 小雅平台交互增强脚本，集成多类快捷能力，适配平台各类常用操作场景。
 // @author Confidential
 // @license AGPL-3.0-or-later
@@ -1091,6 +1091,16 @@
     .room .admin-badge{display:inline-block;margin-right:5px;padding:0 5px;border-radius:5px;background:#6045c9;color:white;font-size:11px;font-weight:700}
     .room .mutelist{max-height:120px;overflow:auto;background:var(--surface);padding:6px 12px;border-bottom:1px solid var(--line)}
     .room .mutelist .row{justify-content:space-between}
+    .legal-box{max-height:230px;overflow:auto;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:11.5px;line-height:1.6;color:var(--text);display:flex;flex-direction:column;gap:6px;scrollbar-width:thin}
+    .legal-h{font-weight:700;color:var(--text);margin-top:4px;font-size:12px}
+    .legal-h:first-child{margin-top:0}
+    .legal-p{margin:0;color:var(--muted)}
+    .legal-check{display:flex;align-items:flex-start;gap:8px;font-size:12px;line-height:1.5;cursor:pointer;user-select:none;color:var(--text)}
+    .legal-check input{margin-top:2px;flex:none;width:14px;height:14px;accent-color:var(--accent)}
+    .legal-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .room .legal-drawer{background:var(--surface);padding:10px 13px;border-bottom:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+    .room .legal-drawer .legal-box{max-height:190px}
+    .room .legal-drawer button{border:1px solid var(--line);color:var(--text);padding:5px 10px}
     .room .bar{flex-wrap:wrap}
     .room .ops{display:flex;flex-wrap:wrap;gap:2px;margin-top:2px}
     .room .ops button{padding:3px 6px;font-weight:500;font-size:11px}
@@ -1275,26 +1285,87 @@
     return node;
   }
 
+  function buildForumLegal() {
+    const sections = [
+      ['一、协议生效、独立性与自愿原则', [
+        '1. 本聊天室是开源个人学习工具「小雅辅助工具」（AGPL-3.0-or-later）附带的非营利技术实验性交流模块，与小雅平台及任何高校均无官方隶属、授权或合作关系。',
+        '2. 勾选同意并点击进入，或以任何方式浏览、发言、点赞、回复，即视为您已完整阅读、充分理解并无条件接受本协议全部条款。若您不同意任何条款，请勿勾选、勿同意账号核验、勿使用聊天室（不影响「小雅工具」原有课程、下载与作业功能）。',
+        '3. 未满 18 周岁的用户，请在法定监护人完整阅读并书面或明示同意本协议后使用；如无监护人同意，请勿进入聊天室。'
+      ]],
+      ['二、用户行为规范与法律责任', [
+        '1. 聊天室全部消息对所有已登录小雅的用户公开可见，您对本人发表的内容独立承担全部法律责任。',
+        '2. 严禁发布或诱导发布：① 违法违规、危害国家安全、涉政敏感、邪教迷信、暴恐、自残自杀、赌博毒品、淫秽色情低俗信息；② 辱骂诽谤、网暴、人肉开盒及侵犯他人隐私权、名誉权、著作权的内容；③ 任何个人敏感信息（真实姓名、学号、身份证号、手机号、住址、银行卡、密码、Token、验证码）；④ 外链、二维码、联系方式、广告引流、替考/代写/刷课/买卖答案或账号。',
+        '3. 违规内容将被服务端自动拦截；超级管理员有权不经事先通知直接删除违规消息、禁言或解禁违规账号，并在必要时依法配合有关机关核查。'
+      ]],
+      ['三、隐私保护与完整技术公开', [
+        '1. 身份核验链路：您勾选同意后，前端仅通过 HTTPS 将当前小雅学校域名（严格限定 *.ai-augmented.com 并排除 www/infra/vod/cdn/static/oss/assets/api/auth 等公共子域）与登录 token 发往托管于 Supabase（新加坡 ap-southeast-1）的 Edge Function（hm-forum）。服务端仅向您本校小雅接口 /api/jx-auth/oauth2/info 发起一次只读校验（9 秒超时、禁止重定向）以提取 user_id。',
+        '2. 最小化收集承诺：服务端绝不保存、不写入数据库、不记录日志、不共享、不回传您的 token、密码、姓名、学号、邮箱、手机号、院系班级、IP 地址或设备指纹。',
+        '3. 不可逆匿名化：服务端仅在内存中对 forum-v1:<小雅域名>:<user_id> 计算单向 SHA-256 哈希生成 64 位不可逆 actor 标识，并映射为数据库唯一四字中文昵称；原始 user_id 在校验结束后立即丢弃，技术上无法反推您的真实身份。',
+        '4. 数据库与权限隔离：业务数据仅存于独立非公开 Schema hm_forum（共 5 张表：members 匿名映射与限流、posts 消息与引用、likes 点赞、limits 限流桶、mod_log 超管审计），全表启用 RLS 并撤销 public/anon/authenticated 全部权限，前端无法直连数据库，仅 service_role 通过受控 RPC（hm_forum_v1 / hm_forum_gate / hm_forum_context）读写。'
+      ]],
+      ['四、数据留存、用户权利与审核防刷机制', [
+        '1. 单条消息上限 300 字符。您可随时撤回或删除本人消息：撤回与删除均会立即清空数据库正文且不保留历史正文备份（撤回仅显示居中提示，已有关联回复仍予保留）。',
+        '2. 撤回同意：您可随时点击聊天室顶部「协议 → 撤回同意并退出」，或停止使用并清除浏览器本地存储（仅保存同意开关与界面状态），即可撤回后续核验与处理授权。',
+        '3. 内容审核与防刷：写入前经 Unicode 规范化（NFC/NFKC）、繁简转换（opencc-js）、同形字与拼音归一化（pinyin-pro）、违禁词/联系方式/外链/涉政及 90 秒跨条拼接检测；防刷采用按分钟滚动哈希桶（hm-gate:<分钟>:<token> 取 16 位桶号，不存凭证），限制单用户 60 次/分、写间隔 1 秒、发帖间隔 10 秒、10 分钟去重及 2 分钟多号刷屏拦截；超管删帖/禁言/解禁及免审记入 mod_log（仅含昵称、操作、目标与时间）；聊天室打开期间每 8 秒轮询一次新消息。'
+      ]],
+      ['五、免责声明与服务变更', [
+        '1. 本工具按「现状（AS-IS）」免费提供，作者不对服务的持续可用性、无错性、适销性、特定用途适用性或数据永久保存作出任何明示或默示担保。',
+        '2. 因网络波动、第三方云服务（Supabase / Gitee / 小雅平台）故障、额度耗尽、黑客攻击或不可抗力导致的服务中断、延迟或数据丢失，作者不承担赔偿责任。',
+        '3. 作者保留随时修订本协议、升级审核规则、限制功能或永久关停聊天室的权利；修订内容将在本界面及「青鸟探看」公告栏公示，您继续使用即视为接受修订后的条款。'
+      ]],
+      ['六、侵权举报、法律适用与可分割性', [
+        '1. 聊天室所有言论仅代表发言者个人观点，不代表作者立场。如发现违法、侵权或不当内容，请点击面板顶部「反馈」举报，核实后将及时删除处理。',
+        '2. 本协议的订立、执行、解释与争议解决适用中华人民共和国法律（不含冲突法规则）。如本协议任何条款被依法认定无效或不可执行，其余条款仍保持完全有效。'
+      ]]
+    ];
+    const box = element('div', { className: 'legal-box', role: 'region', 'aria-label': '用户协议与隐私条款' });
+    for (const [heading, paras] of sections) {
+      box.append(element('div', { className: 'legal-h' }, heading));
+      for (const text of paras) box.append(element('p', { className: 'legal-p' }, text));
+    }
+    return box;
+  }
+
   let forumConsent = false, leaveChat = null;
   function renderNotes() {
-    if (!forumConsent) return card(element('h3',{},'小雅聊天室'),
-      muted('3.7.8.0 新功能 · 在这里和全站同学交流。课程总览、作业与下载请点上方「小雅工具」。'),
-      muted('所有登录用户都能看到消息。学习社区云服务会用小雅登录凭证向学校核验账号，展示固定匿名昵称。聊天室打开时每 8 秒检查新消息，请勿发送个人信息。'),
-      button('同意核验并进入',()=>{forumConsent=true;setTab('notes');},{primary:true}));
     const div=(className,...kids)=>element('div',{className},...kids);
+    if (!forumConsent) {
+      const agree=element('input',{type:'checkbox'});
+      const enter=button('同意协议并进入聊天室',()=>{
+        if(!agree.checked)return;
+        forumConsent=true;
+        setTab('notes');
+      },{primary:true,disabled:true});
+      agree.addEventListener('change',()=>{enter.disabled=!agree.checked;});
+      const decline=button('不同意，返回小雅工具',()=>selectWorkspace(false));
+      return card(
+        element('h3',{},'小雅聊天室 · 用户协议与隐私条款'),
+        muted('版本 v3.7.8.1 · 生效日期 2026-12-30 · 请完整阅读后再决定是否使用，不同意请勿进入。'),
+        buildForumLegal(),
+        element('label',{className:'legal-check'},
+          agree,
+          element('span',{},'我已完整阅读、充分理解并自愿同意上述《用户协议与隐私条款》，确认不同意则不使用聊天室。')),
+        div('legal-actions',enter,decline));
+    }
     const status=element('small',{},'连接中'), me=element('span'), count=element('span');
-    const log=element('div',{className:'stream',role:'log','aria-label':'聊天记录','aria-live':'off'});
+    const log=div('stream'); log.setAttribute('role','log'); log.setAttribute('aria-label','聊天记录'); log.setAttribute('aria-live','off');
     const draft=element('textarea',{rows:1,maxlength:600,placeholder:'发消息…','aria-label':'聊天输入框',title:'Enter 发送，Shift + Enter 换行'});
     const reply=div('replying'), error=div('err'), jump=button('↓ 新消息',bottom);
     const send=button('发送',()=>run('post',parent?.id));
     send.className='send'; jump.className='jump'; jump.hidden=reply.hidden=true;
-    const bar=div('bar',element('b',{},'小雅聊天室'),status,button('刷新',()=>run()));
+    const legalDrawer=div('legal-drawer',
+      buildForumLegal(),
+      div('legal-actions',
+        button('撤回同意并退出',()=>{forumConsent=false;if(leaveChat){leaveChat();leaveChat=null;}setTab('notes');}),
+        button('收起',()=>{legalDrawer.hidden=true;})));
+    legalDrawer.hidden=true;
+    const bar=div('bar',element('b',{},'小雅聊天室'),status,button('协议',()=>{legalDrawer.hidden=!legalDrawer.hidden;}),button('刷新',()=>run()));
     const compose=div('compose',jump,reply,error,div('editor',draft,send),div('hint',me,count));
     let admin=false,isMuted=false,silenced=new Set();
     const roster=div('mutelist');
     const manage=button('禁言名单',()=>{roster.hidden=!roster.hidden;});
     manage.hidden=roster.hidden=true;bar.append(manage);
-    const room=div('room',bar,roster,log,compose);
+    const room=div('room',bar,legalDrawer,roster,log,compose);
     function moderate(nick,op){
       const tip=op==='mute'?'禁言后不能发言和回复，直到手动解禁。':'解禁后可以重新发言和回复。';
       if(window.confirm('确认'+(op==='mute'?'禁言':'解禁')+'「'+nick+'」？'+tip))return run(op,null,nick);
@@ -2431,7 +2502,7 @@ function xyChoiceIds(items, raw) {
         } catch (e) { return; }
 
         var PREFIX = 'xygm:';
-        var SCRIPT_VERSION = '3.7.8.0';
+        var SCRIPT_VERSION = '3.7.8.1';
 
         function gmRead(key) {
             try {
@@ -12973,19 +13044,19 @@ function xyChoiceIds(items, raw) {
     const EMBEDDED_NOTICE = {
       "board": "xy-bc",
       "cacheKey": "xy_notice_cache",
-      "title": "3.7.8.0 · 学习社区上线",
+      "title": "3.7.8.1 · 聊天室用户协议与隐私条款上线",
       "updatedAt": "2026-12-30",
       "items": [
-        "学习社区上线！不用打开课件，在任意小雅页面打开面板，点击「学习社区」即可进入「交流」。",
+        "学习社区聊天室内置完整《用户协议与隐私条款》，新增明示勾选确认门禁与随时查阅/撤回同意入口。",
         "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
-        "更新后刷新小雅页面，点击「学习社区 → 交流」即可参与。",
+        "更新后刷新小雅页面，点击「学习社区 → 交流」即可查阅条款并参与讨论。",
         "查看演示：https://video.fieldlu.top/"
       ],
-      "version": "3.7.8.0"
+      "version": "3.7.8.1"
     };
     const EMBEDDED_COMMUNITY = {
       "title": "聊天室用户协议、隐私条款与技术公开",
-      "version": "3.7.8.0",
+      "version": "3.7.8.1",
       "updatedAt": "2026-12-30",
       "items": [
         "▌一、协议生效与自愿原则",
