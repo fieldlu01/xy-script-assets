@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name 小雅辅助工具（功能最全的小雅脚本）
 // @namespace https://gitee.com/fieldlu/xy-script-assets
-// @version 3.7.8.1
+// @version 3.7.8.2
 // @description 小雅平台交互增强脚本，集成多类快捷能力，适配平台各类常用操作场景。
 // @author Confidential
 // @license AGPL-3.0-or-later
@@ -891,15 +891,16 @@
         const base = this.base() + '/rest/v1/';
         const filter = 'page_key=eq.' + encodeURIComponent(key);
         const headers = this.headers();
-        const [notes, caches] = await Promise.all([
-          requestJson(base + 'hm_notes?' + filter + '&select=payload,author_hash&order=created_at.desc&limit=300', { headers }),
-          requestJson(base + 'hm_ai_cache?' + filter + '&select=payload&order=revision.desc&limit=1', { headers })
-        ]);
+        const pullLegacyNotes = !!gmRead('legacy_notes', false);
+        const caches = await requestJson(base + 'hm_ai_cache?' + filter + '&select=payload&order=revision.desc&limit=1', { headers });
+        const notes = pullLegacyNotes
+          ? await requestJson(base + 'hm_notes?' + filter + '&select=payload,author_hash&order=created_at.desc&limit=300', { headers })
+          : [];
         if (!Array.isArray(notes) || !Array.isArray(caches)) throw new Error('云端返回格式异常');
         const validNotes = notes.map(row => { const item = cleanNote(row.payload, identity); if (item) { item.authorHash = row.author_hash || ''; item.cloudShared = true; } return item; }).filter(Boolean);
         const cache = cleanCache(caches[0]?.payload, identity);
         const result = await mergeCoursePack({ format: FORMAT, version: 1,
-          pages: [{ ...identity, notes: validNotes, cache }] }, this.storage, true, notes.length < 300 && validNotes.length === notes.length);
+          pages: [{ ...identity, notes: validNotes, cache }] }, this.storage, true, pullLegacyNotes && notes.length < 300 && validNotes.length === notes.length);
         this.fetched.set(key, Date.now());
         return result;
       })();
@@ -1196,7 +1197,7 @@
 
   const state = {
     storage: null, cloud: null, shadow: null, root: null, current: null, record: null,
-    panelOpen: false, workspace: false, tab: 'notes', filter: 'all', sort: 'latest', generation: null,
+    panelOpen: false, workspace: false, tab: (['notes','ai','review','settings'].includes(gmRead('last_tab','notes')) ? gmRead('last_tab','notes') : 'notes'), filter: 'all', sort: 'latest', generation: null,
     pendingText: '', noteDraft: '', noteType: 'warning', raw: null, route: null,
     viewer: new ViewerAdapter(),
     clock: null, newVisit: false, pendingStats: new Map(), busy: new Set(), navigating: false,
@@ -1243,6 +1244,7 @@
   }
 
   function setTab(tab) {
+    if (['notes','ai','review','settings'].includes(tab)) gmWrite('last_tab', tab);
     state.tab = tab;
     updateHeader();
     for (const [key, node] of Object.entries(refs.tabs)) node.setAttribute('aria-selected', String(key === tab));
@@ -1256,7 +1258,7 @@
     const wasOpen = state.panelOpen;
     state.panelOpen = visiblePanel && state.workspace;
     if (!state.panelOpen && leaveChat) { leaveChat(); leaveChat=null; }
-    if (state.panelOpen && !wasOpen) setTab('notes');
+    if (state.panelOpen && !wasOpen) setTab(state.tab || 'notes');
   }
 
   function selectWorkspace(selected) {
@@ -1273,6 +1275,11 @@
   }
 
   function updateHeader() {
+    if (refs.attachChip) {
+      refs.attachChip.hidden = !state.current;
+      refs.attachChip.style.display = state.current ? 'inline-flex' : 'none';
+      if (state.current && refs.attachLabel) refs.attachLabel.textContent = `附带当前页 · 第 ${state.current.pageIndex} 页`;
+    }
     if (state.tab === 'notes') { refs.position.textContent='全站交流'; refs.position.title=refs.pageKey.textContent=refs.pageKey.title=''; return; }
     const identity = state.current;
     const title = state.route?.isResource ? document.title.split(/\s+[|｜]\s+/u)[0].trim() : '';
@@ -1288,8 +1295,17 @@
     return node;
   }
 
-  function buildForumLegal() {
-    const sections = [
+  const FORUM_LEGAL_URL = 'https://gitee.com/fieldlu/xy-script-assets/raw/main/forum_legal.json';
+  const DEFAULT_FORUM_LEGAL = {
+    version: 'legal-2026-12-30',
+    effectiveDate: '2026-12-30',
+    title: '小雅聊天室 · 用户协议与隐私条款',
+    summary: [
+      '• 仅做一次只读账号核验，不保存 token 或姓名/学号/邮箱。',
+      '• 发言使用不可逆匿名昵称，所有登录用户公开可见。',
+      '• 不同意请返回「小雅工具」，不影响其他功能使用。'
+    ],
+    sections: [
       ['一、协议生效、独立性与自愿原则', [
         '1. 本聊天室是开源个人学习工具「小雅辅助工具」（AGPL-3.0-or-later）附带的非营利技术实验性交流模块，与小雅平台及任何高校均无官方隶属、授权或合作关系。',
         '2. 勾选同意并点击进入，或以任何方式浏览、发言、点赞、回复，即视为您已完整阅读、充分理解并无条件接受本协议全部条款。若您不同意任何条款，请勿勾选、勿同意账号核验、勿使用聊天室（不影响「小雅工具」原有课程、下载与作业功能）。',
@@ -1301,7 +1317,7 @@
         '3. 违规内容将被服务端自动拦截；超级管理员有权不经事先通知直接删除违规消息、禁言或解禁违规账号，并在必要时依法配合有关机关核查。'
       ]],
       ['三、隐私保护与完整技术公开', [
-        '1. 身份核验链路：您勾选同意后，前端仅通过 HTTPS 将当前小雅学校域名（严格限定 *.ai-augmented.com 并排除 www/infra/vod/cdn/static/oss/assets/api/auth 等公共子域）与登录 token 发往托管于 Supabase（新加坡 ap-southeast-1）的 Edge Function（hm-forum）。服务端仅向您本校小雅接口 /api/jx-auth/oauth2/info 发起一次只读校验（9 秒超时、禁止重定向）以提取 user_id。',
+        '1. 身份核验链路：您勾选同意后，前端仅通过 HTTPS 将当前小雅学校域名（严格限定 *.ai-augmented.com 并排除 www/infra/vod/cdn/static/oss/assets/api/auth 等公共子域）与登录 token 发往 Supabase Edge Function（hm-forum，固定路由至首尔节点 ap-northeast-2 执行，数据库托管于新加坡 ap-southeast-1）。服务端仅向您本校小雅接口 /api/jx-auth/oauth2/info 发起一次只读校验（15 秒超时、禁止重定向）以提取 user_id。',
         '2. 最小化收集承诺：服务端绝不保存、不写入数据库、不记录日志、不共享、不回传您的 token、密码、姓名、学号、邮箱、手机号、院系班级、IP 地址或设备指纹。',
         '3. 不可逆匿名化：服务端仅在内存中对 forum-v1:<小雅域名>:<user_id> 计算单向 SHA-256 哈希生成 64 位不可逆 actor 标识，并映射为数据库唯一四字中文昵称；原始 user_id 在校验结束后立即丢弃，技术上无法反推您的真实身份。',
         '4. 数据库与权限隔离：业务数据仅存于独立非公开 Schema hm_forum（共 5 张表：members 匿名映射与限流、posts 消息与引用、likes 点赞、limits 限流桶、mod_log 超管审计），全表启用 RLS 并撤销 public/anon/authenticated 全部权限，前端无法直连数据库，仅 service_role 通过受控 RPC（hm_forum_v1 / hm_forum_gate / hm_forum_context）读写。'
@@ -1320,38 +1336,86 @@
         '1. 聊天室所有言论仅代表发言者个人观点，不代表作者立场。如发现违法、侵权或不当内容，请点击面板顶部「反馈」举报，核实后将及时删除处理。',
         '2. 本协议的订立、执行、解释与争议解决适用中华人民共和国法律（不含冲突法规则）。如本协议任何条款被依法认定无效或不可执行，其余条款仍保持完全有效。'
       ]]
-    ];
+    ]
+  };
+  function parseForumLegal(raw) {
+    try {
+      const obj = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (obj && typeof obj.version === 'string' && obj.version.trim() && Array.isArray(obj.sections) && obj.sections.length) {
+        return {
+          version: obj.version.trim(),
+          effectiveDate: typeof obj.effectiveDate === 'string' ? obj.effectiveDate : DEFAULT_FORUM_LEGAL.effectiveDate,
+          title: typeof obj.title === 'string' && obj.title.trim() ? obj.title.trim() : DEFAULT_FORUM_LEGAL.title,
+          summary: Array.isArray(obj.summary) && obj.summary.length ? obj.summary : DEFAULT_FORUM_LEGAL.summary,
+          sections: obj.sections
+        };
+      }
+    } catch (_) {}
+    return null;
+  }
+  let activeForumLegal = parseForumLegal(gmRead('forum_legal_cache_v1', '')) || DEFAULT_FORUM_LEGAL;
+  let forumLegalFetched = false;
+  function isForumConsented() {
+    const saved = gmRead('forum_consent_v1', '');
+    return saved === activeForumLegal.version || (activeForumLegal.version === 'legal-2026-12-30' && saved === '3.7.8.1');
+  }
+  function fetchForumLegalOnline(onUpdate) {
+    if (forumLegalFetched) return;
+    forumLegalFetched = true;
+    const url = `${FORUM_LEGAL_URL}?t=${Math.floor(Date.now() / 300000)}`;
+    const apply = (text) => {
+      const parsed = parseForumLegal(text);
+      if (!parsed) return;
+      const changed = JSON.stringify(parsed) !== JSON.stringify(activeForumLegal);
+      activeForumLegal = parsed;
+      gmWrite('forum_legal_cache_v1', JSON.stringify(parsed));
+      forumConsent = isForumConsented();
+      if (changed && typeof onUpdate === 'function') onUpdate();
+    };
+    if (typeof GM_xmlhttpRequest === 'function') {
+      try {
+        GM_xmlhttpRequest({
+          method: 'GET', url, timeout: 8000,
+          onload: (res) => { if (res && res.status >= 200 && res.status < 300 && res.responseText) apply(res.responseText); },
+          onerror: () => {}, ontimeout: () => {}
+        });
+        return;
+      } catch (_) {}
+    }
+    if (typeof fetch === 'function') {
+      fetch(url).then(r => r.ok ? r.text() : '').then(t => { if (t) apply(t); }).catch(() => {});
+    }
+  }
+  function buildForumLegal(legal = activeForumLegal) {
     const box = element('div', { className: 'legal-box', role: 'region', 'aria-label': '用户协议与隐私条款' });
-    for (const [heading, paras] of sections) {
+    for (const [heading, paras] of (legal.sections || [])) {
       const sec = element('div', { className: 'legal-sec' }, element('div', { className: 'legal-h' }, heading));
-      for (const text of paras) sec.append(element('p', { className: 'legal-p' }, text));
+      for (const text of (paras || [])) sec.append(element('p', { className: 'legal-p' }, text));
       box.append(sec);
     }
     return box;
   }
 
-  const FORUM_LEGAL_VERSION = '3.7.8.1';
-  let forumConsent = gmRead('forum_consent_v1', '') === FORUM_LEGAL_VERSION, leaveChat = null;
+  let forumConsent = isForumConsented(), leaveChat = null;
+  let forumDraft = '', forumReplyParent = null;
   function renderNotes() {
     const div=(className,...kids)=>element('div',{className},...kids);
+    fetchForumLegalOnline(() => { if (state.tab === 'notes') setTab('notes'); });
     if (!forumConsent) {
       const agree=element('input',{type:'checkbox'});
       const enter=button('同意协议并进入聊天室',()=>{
         if(!agree.checked)return;
         forumConsent=true;
-        gmWrite('forum_consent_v1', FORUM_LEGAL_VERSION);
+        gmWrite('forum_consent_v1', activeForumLegal.version);
         setTab('notes');
       },{primary:true,disabled:true});
       agree.addEventListener('change',()=>{enter.disabled=!agree.checked;});
       const decline=button('不同意，返回小雅工具',()=>selectWorkspace(false));
       return card(
-        element('h3',{},'小雅聊天室 · 用户协议与隐私条款'),
-        muted('版本 v3.7.8.1 · 生效日期 2026-12-30 · 仅需确认一次，可随时撤回。'),
-        div('legal-summary',
-          element('div',{},'• 仅做一次只读账号核验，不保存 token 或姓名/学号/邮箱。'),
-          element('div',{},'• 发言使用不可逆匿名昵称，所有登录用户公开可见。'),
-          element('div',{},'• 不同意请返回「小雅工具」，不影响其他功能使用。')),
-        buildForumLegal(),
+        element('h3',{},activeForumLegal.title),
+        muted(`版本 ${activeForumLegal.version} · 生效日期 ${activeForumLegal.effectiveDate} · 仅需确认一次，可随时撤回。`),
+        div('legal-summary', ...activeForumLegal.summary.map(line => element('div', {}, line))),
+        buildForumLegal(activeForumLegal),
         element('label',{className:'legal-check'},
           agree,
           element('span',{},'我已完整阅读、充分理解并自愿同意上述《用户协议与隐私条款》，确认不同意则不使用聊天室。')),
@@ -1366,11 +1430,16 @@
     const legalDrawer=div('legal-drawer',
       buildForumLegal(),
       div('legal-actions',
-        button('撤回同意并退出',()=>{forumConsent=false;gmWrite('forum_consent_v1','');if(leaveChat){leaveChat();leaveChat=null;}setTab('notes');}),
+        button('撤回同意并退出',()=>{forumConsent=false;forumDraft='';forumReplyParent=null;gmWrite('forum_consent_v1','');if(leaveChat){leaveChat();leaveChat=null;}setTab('notes');}),
         button('收起',()=>{legalDrawer.hidden=true;})));
     legalDrawer.hidden=true;
     const bar=div('bar',element('b',{},'小雅聊天室'),status,button('协议',()=>{legalDrawer.hidden=!legalDrawer.hidden;}),button('刷新',()=>run()));
-    const compose=div('compose',jump,reply,error,div('editor',draft,send),div('hint',me,count));
+    const attachBox=element('input',{type:'checkbox',style:'accent-color:var(--accent);width:13px;height:13px;margin:0;'});
+    const attachLabel=element('span',{},state.current?`附带当前页 · 第 ${state.current.pageIndex} 页`:'附带当前页');
+    const attachChip=element('label',{style:`display:${state.current?'inline-flex':'none'};align-items:center;gap:6px;font-size:11px;color:var(--text);background:var(--soft);padding:4px 8px;border-radius:6px;margin-bottom:5px;cursor:pointer;width:fit-content;`},attachBox,attachLabel);
+    attachChip.hidden=!state.current;
+    refs.attachChip=attachChip;refs.attachLabel=attachLabel;
+    const compose=div('compose',jump,reply,attachChip,error,div('editor',draft,send),div('hint',me,count));
     let admin=false,isMuted=false,silenced=new Set();
     const roster=div('mutelist');
     const manage=button('禁言名单',()=>{roster.hidden=!roster.hidden;});
@@ -1409,17 +1478,19 @@
       const n=Array.from(draft.value.trim()).length;
       count.textContent=n+' / 300'; send.disabled=isMuted||writing||!session||!n||n>300;
     }
-    draft.oninput=resize;
+    draft.value=forumDraft;
+    draft.oninput=()=>{forumDraft=draft.value;resize();};
     draft.onkeydown=e=>{
       if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing&&e.keyCode!==229){
         e.preventDefault();if(!send.disabled)send.click();
       }
     };
     function quote(item){
-      parent=item;reply.hidden=!item;reply.replaceChildren();
+      parent=item;forumReplyParent=item;reply.hidden=!item;reply.replaceChildren();
       if(item)reply.append(element('span',{},'回复 '+name(item.nickname)+'：'+item.body),button('取消',()=>quote(null)));
       draft.focus();
     }
+    if(forumReplyParent)quote(forumReplyParent);
     function draw(force,unread){
       const stuck=log.scrollHeight-log.scrollTop-log.clientHeight<48;
       const anchor=Array.from(log.querySelectorAll('article')).find(n=>n.offsetTop+n.offsetHeight>=log.scrollTop+log.offsetTop);
@@ -1442,7 +1513,11 @@
         av.title=item.nickname;
         const meta=div('meta',(item.mine?'我':nick)+'　'+time);meta.title=item.nickname;
         if(item.admin)meta.prepend(element('span',{className:'admin-badge'},'超管'));
-        const bubble=div('bubble',item.parent?div('quoted',item.quote?(item.quoted_admin?'【超管】':'')+name(item.quoted)+' · '+item.quote:item.parent_recalled?'原消息已撤回':'原消息已删除'):null,item.body);
+        const safeAnchor=(!item.recalled&&item.anchor&&item.anchor.pageIndex)?item.anchor:null;
+        const anchorHref=(safeAnchor&&typeof safeAnchor.path==='string'&&/^\/app\/[a-zA-Z0-9/_-]{1,200}$/.test(safeAnchor.path))?`https://${host}${safeAnchor.path}`:'';
+        const anchorText=safeAnchor?`📍 ${safeAnchor.title?`《${safeAnchor.title}》`:'课件'}第 ${safeAnchor.pageIndex} 页${anchorHref?' · 点击直达 ↗':''}`:'';
+        const anchorCard=safeAnchor?(anchorHref?element('a',{className:'quoted',href:anchorHref,target:'_blank',rel:'noopener',style:'display:block;color:inherit;text-decoration:underline;margin-top:4px;cursor:pointer;'},anchorText):div('quoted',anchorText)):null;
+        const bubble=div('bubble',item.parent?div('quoted',item.quote?(item.quoted_admin?'【超管】':'')+name(item.quoted)+' · '+item.quote:item.parent_recalled?'原消息已撤回':'原消息已删除'):null,item.body,anchorCard);
         const like=button((item.liked?'♥':'♡')+' '+(item.likes||'赞'),()=>run('like',item.id),{disabled:item.liked});
         if(item.liked)like.className='liked';
         const remove=op=>{
@@ -1476,8 +1551,9 @@
         if(closed||turn!==rev)return;
         if(session&&session!==hash){forumConsent=false;gmWrite('forum_consent_v1','');setTab('notes');return;}
         const cursor=action==='older'?Math.min(...records.keys()):null;
+        const anchorPayload=(action==='post'&&attachBox.checked&&state.current)?{courseId:state.current.courseId,resourceId:state.current.resourceId,pageIndex:state.current.pageIndex,title:(document.title.split(/\s+[|｜]\s+/u)[0]||'').trim().slice(0,80),path:location.pathname}:undefined;
         const data=await requestJson(CLOUD_DEFAULTS.url+'/functions/v1/hm-forum',{
-          method:'POST',headers:{apikey:CLOUD_DEFAULTS.key,'x-region':'ap-northeast-2'},body:{site:host,token,roleBadges:true,op:write?action:'list',target,cursor,body:action==='post'?body:member}
+          method:'POST',headers:{apikey:CLOUD_DEFAULTS.key,'x-region':'ap-northeast-2'},body:{site:host,token,roleBadges:true,op:write?action:'list',target,cursor,body:action==='post'?body:member,...(anchorPayload?{anchor:anchorPayload}:{})}
         });
         if(closed||turn!==rev)return;
         if(data.error)throw new Error(({invalid:'请检查敏感词、纯符号或超长内容',rate:action==='post'?'发言请间隔 10 秒':'操作太快，请稍后重试',duplicate:'10 分钟内请勿重复发送',missing:'消息已被删除或撤回',muted:'你已被禁言，暂时不能发送或回复消息',forbidden:'当前账号无权执行此操作'})[data.error]||'操作失败');
@@ -1518,7 +1594,7 @@
           const m=records.get(target);m.likes++;m.liked=true;
         }
         if(action==='post'){
-          if(draft.value.trim()===body)draft.value='';
+          if(draft.value.trim()===body){draft.value='';forumDraft='';}
           if(parent?.id===target||!parent)quote(null);
         }
         if(changed)draw(first||action==='post',!cursor&&page[0]?.id>oldMax);
@@ -1526,7 +1602,7 @@
         if(closed||turn!==rev)return;
         if(!write){status.className='';status.textContent='重连中';}
         if(e.status===401||!write&&/登录|账号/.test(e.message)){
-          session='';roles({});records.clear();log.replaceChildren();me.textContent='';draft.value='';reply.hidden=true;parent=null;
+          session='';roles({});records.clear();log.replaceChildren();me.textContent='';draft.value='';forumDraft='';forumReplyParent=null;reply.hidden=true;parent=null;
         }
         if(write||!session)error.textContent=e.status===401?'请重新登录小雅':e.message;
       }finally{
@@ -2513,7 +2589,7 @@ function xyChoiceIds(items, raw) {
         } catch (e) { return; }
 
         var PREFIX = 'xygm:';
-        var SCRIPT_VERSION = '3.7.8.1';
+        var SCRIPT_VERSION = '3.7.8.2';
 
         function gmRead(key) {
             try {
@@ -3514,7 +3590,7 @@ function xyChoiceIds(items, raw) {
     //    AudioContext.createMediaElementSource，强制静音播放。
     //    浏览器的自动播放策略将「已播放过有声媒体」视为用户交互凭证，
     //    因此静音状态下仍可维持播放会话不被节流。
-                window._xy_hardware_mute = true;
+                window._xy_hardware_mute = false;
                 
                 // 拦截原生视频播放
                 const originPlay = HTMLMediaElement.prototype.play;
@@ -3860,7 +3936,7 @@ function xyChoiceIds(items, raw) {
     /** 学习保护域：硬件静音 / 状态保持 / 保活巡检 */
     const guardState = {
         guardActive: GM_getValue('xy_guard_active', true),
-        hardwareMute: GM_getValue('xy_hw_mute', true),
+        hardwareMute: GM_getValue('xy_hw_mute', false),
         deepCamouflage: GM_getValue('xy_deep_camo', true),
         camoScrollActive: false,
         camoKeyboardActive: false,
@@ -4288,6 +4364,64 @@ function xyChoiceIds(items, raw) {
      * [DEEP-DOC]
      */
     function syncHardwareMute() { document.dispatchEvent(new CustomEvent('xy-volume-change', { detail: { mute: guardState.hardwareMute } })); }
+    const xyDlExtSetActive = (btn, active) => {
+        if (!btn) return;
+        btn.setAttribute('aria-pressed', String(!!active));
+        if (active) {
+            btn.style.background = 'linear-gradient(135deg,#6366f1,#8b5cf6)';
+            btn.style.color = '#fff';
+            btn.style.borderColor = 'transparent';
+            btn.style.fontWeight = '700';
+        } else {
+            btn.style.background = '';
+            btn.style.color = '';
+            btn.style.borderColor = '';
+            btn.style.fontWeight = '';
+        }
+    };
+    if (!window._xyExtDelegated) {
+        window._xyExtDelegated = true;
+        document.addEventListener('click', e => {
+            const t = e.target;
+            if (!t || !t.closest) return;
+            const mBtn = t.closest('#xy-dl-mirror-btn');
+            if (mBtn) {
+                xyDlExtSetActive(mBtn, true);
+                Promise.resolve(xyMirrorSyncCourse()).finally(() => xyDlExtSetActive(mBtn, false));
+                return;
+            }
+            const pBtn = t.closest('#xy-dl-export-papers-btn');
+            if (pBtn) {
+                const pp = document.getElementById('xy-dl-papers-panel');
+                const wp = document.getElementById('xy-dl-wrong-panel');
+                const wBtn = document.getElementById('xy-dl-wrong-btn');
+                if (pp) {
+                    const show = pp.style.display === 'none' || pp.hidden;
+                    pp.hidden = !show;
+                    pp.style.display = show ? 'block' : 'none';
+                    xyDlExtSetActive(pBtn, show);
+                    if (show && wp) { wp.hidden = true; wp.style.display = 'none'; xyDlExtSetActive(wBtn, false); }
+                    if (show) xyRenderCoursePapersPanel();
+                }
+                return;
+            }
+            const wBtn = t.closest('#xy-dl-wrong-btn');
+            if (wBtn) {
+                const wp = document.getElementById('xy-dl-wrong-panel');
+                const pp = document.getElementById('xy-dl-papers-panel');
+                const pBtn2 = document.getElementById('xy-dl-export-papers-btn');
+                if (wp) {
+                    const show = wp.style.display === 'none' || wp.hidden;
+                    wp.hidden = !show;
+                    wp.style.display = show ? 'block' : 'none';
+                    xyDlExtSetActive(wBtn, show);
+                    if (show && pp) { pp.hidden = true; pp.style.display = 'none'; xyDlExtSetActive(pBtn2, false); }
+                    if (show) xyRenderWrongBook();
+                }
+                return;
+            }
+        });
+    }
     /**
      * 课程 ID 提取器：正则匹配当前 href 中的 mycourse/{digits} 或 course/{digits}
      * 片段，捕获组即课程 ID。
@@ -4905,7 +5039,12 @@ function xyChoiceIds(items, raw) {
             finishedCount,
             rate: taskCount > 0 ? Math.min(100, Math.max(0, finishedCount / taskCount * 100)) : 0,
             onTimeCount: Math.max(0, xyOverviewNumber(tasks.on_time_count)),
-            lateSubmitCount: Math.max(0, xyOverviewNumber(tasks.late_submit_count))
+            lateSubmitCount: Math.max(0, xyOverviewNumber(tasks.late_submit_count)),
+            registers: data?.registers ? {
+                join: Math.max(0, xyOverviewNumber(data.registers.join_registers)),
+                should: Math.max(0, xyOverviewNumber(data.registers.should_join_registers)),
+                rate: Number.isFinite(Number(data.registers.rate)) ? Number(data.registers.rate) : null
+            } : null
         };
     }
     /**
@@ -4923,6 +5062,7 @@ function xyChoiceIds(items, raw) {
                 totalScore: Math.max(0, xyOverviewNumber(task.total_score)),
                 myScore: task.my_score === null || task.my_score === undefined ? null : xyOverviewNumber(task.my_score),
                 answerTime: task.answer_time || '',
+                startTime: task.start_time || '',
                 endTime: task.end_time || '',
                 parentId: task.parent_id === null || task.parent_id === undefined ? '' : String(task.parent_id),
                 nodeId: task.node_id === null || task.node_id === undefined ? '' : String(task.node_id),
@@ -4947,6 +5087,7 @@ function xyChoiceIds(items, raw) {
                 totalScore: 0,
                 myScore: null,
                 answerTime: '',
+                startTime: task?.start_time || '',
                 endTime,
                 parentId: task?.parent_id === null || task?.parent_id === undefined ? '' : String(task.parent_id),
                 nodeId: task?.node_id === null || task?.node_id === undefined ? '' : String(task.node_id),
@@ -5221,13 +5362,14 @@ function xyChoiceIds(items, raw) {
         const taskDetailsOpen = taskBreakdown
             ? xyOverviewTaskDetailsOpen(xyOverviewState.taskDetailsExpanded, taskBreakdown)
             : false;
+        const lockedCount = data.tasks.error ? 0 : xyTodayPromptLockedCount(data.tasks.data);
         const promptCourse = {
             courseId: data.courseId,
             courseName: data.courseName,
             portrait: data.portrait?.data,
             // 「可做」不含未开放任务：它们点进去只有「未开始」，列进来只会误导
             pendingCount: taskBreakdown
-                ? Math.max(0, taskBreakdown.actionable - xyTodayPromptLockedCount(data.tasks.data))
+                ? Math.max(0, taskBreakdown.actionable - lockedCount)
                 : null,
             expiredCount: taskBreakdown ? taskBreakdown.expired : null,
             waitingCount: taskBreakdown ? taskBreakdown.pending : 0,
@@ -5268,17 +5410,417 @@ function xyChoiceIds(items, raw) {
                         <span class="xy-overview-status is-${task.status.key}">${task.status.label}</span>
                     </button>`;
             }).join('');
+            const openActionable = Math.max(0, (taskBreakdown?.actionable || 0) - lockedCount);
+            const countText = `${data.tasks.data.length} 项 · 待完成 ${openActionable}${lockedCount > 0 ? ` · 未开始 ${lockedCount}` : ''}`;
             tasksHtml = `
                 <details class="xy-overview-panel xy-overview-task-panel xy-overview-task-details" ${taskDetailsOpen ? 'open' : ''}>
                     <summary class="xy-overview-panel-title">
                         <span>任务与作业明细</span>
-                        <span class="xy-overview-count">${data.tasks.data.length} 项 · 待完成 ${taskBreakdown?.actionable || 0}</span>
+                        <span class="xy-overview-count">${countText}</span>
                     </summary>
                     <div id="xy-overview-task-list" class="xy-overview-task-list">${rows}</div>
                 </details>`;
         }
 
-        content.innerHTML = `${summaryHtml}${focusHtml}${tasksHtml}`;
+        const sandboxHtml = xyScoreSandboxRender(data);
+        const attendanceHtml = xyAttendanceCardRender(data);
+        content.innerHTML = `${summaryHtml}${focusHtml}${tasksHtml}${sandboxHtml}${attendanceHtml}`;
+        xyScoreSandboxBind(content, data);
+        xyAttendanceCardBind(content, data);
+    }
+    /* ========== 签到记录卡片（学情概览直达） ========== */
+    function xyAttendanceCardRender(data) {
+        const courseId = String(data?.courseId || '');
+        if (!courseId) return '';
+        const open = !!xyOverviewState.attendanceExpanded;
+        const snap = xyOverviewState.attendanceCache?.[courseId] || null;
+        const T = (d, l) => (typeof isDarkMode === 'function' ? isDarkMode() : false) ? d : l;
+        const cardBg = T('rgba(15,23,42,0.5)', '#ffffff');
+        let badgeText = '查看', badgeBg = T('rgba(148,163,184,0.16)', '#f1f5f9'), badgeFg = T('#cbd5e1', '#475569'), badgeBd = T('rgba(148,163,184,0.28)', '#cbd5e1');
+        if (snap && snap.total > 0) {
+            if (snap.absentCount > 0) {
+                badgeText = `异常 ${snap.absentCount} 次`;
+                badgeBg = T('rgba(239,68,68,0.18)', '#fef2f2');
+                badgeFg = T('#fca5a5', '#b91c1c');
+                badgeBd = T('rgba(239,68,68,0.35)', '#fecaca');
+            } else {
+                badgeText = `全勤 ${snap.total}/${snap.total}`;
+                badgeBg = T('rgba(16,185,129,0.18)', '#ecfdf5');
+                badgeFg = T('#6ee7b7', '#047857');
+                badgeBd = T('rgba(16,185,129,0.35)', '#a7f3d0');
+            }
+        }
+        let bodyHtml = '<div style="color:var(--xy-text-muted);font-size:11px;">正在拉取签到记录…</div>';
+        if (snap && snap.error) {
+            bodyHtml = `<div style="color:#ef4444;font-size:11px;">拉取失败：${escapeHtml(snap.error)}</div>`;
+        } else if (snap) {
+            const total = snap.total || 0;
+            const absentCount = snap.absentCount || 0;
+            const okCount = Math.max(0, total - absentCount);
+            const rate = total > 0 ? Math.round((okCount / total) * 100) : 100;
+            const peaks = (snap.peakBuckets || []).map(([k, v]) => `<span style="padding:2px 7px;border-radius:999px;font-size:10.5px;background:${T('rgba(99,102,241,0.18)', '#eef2ff')};color:${T('#c7d2fe', '#4338ca')};border:1px solid ${T('rgba(129,140,248,0.3)', '#c7d2fe')};">${escapeHtml(k)} ×${v}</span>`).join('');
+            const absentRows = (snap.absentList || []).map(r => {
+                const ms = Number(r.start_time);
+                const tStr = Number.isFinite(ms) ? new Date(ms).toLocaleString('zh-CN', { hour12: false }) : '未知时间';
+                const statusLabel = Number(r.status) === 2 ? '迟到' : (Number(r.status) === 3 ? '请假' : '未签/缺勤');
+                return `<div style="display:flex;justify-content:space-between;align-items:center;padding:5px 8px;border-radius:7px;background:${T('rgba(239,68,68,0.1)', '#fef2f2')};border:1px solid ${T('rgba(239,68,68,0.22)', '#fecaca')};font-size:11px;">
+                    <span>${escapeHtml(tStr)}</span>
+                    <span style="color:${T('#fca5a5', '#b91c1c')};font-weight:700;">${statusLabel}</span>
+                </div>`;
+            }).join('');
+            bodyHtml = `
+                <div style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:9px;background:${cardBg};border:1px solid var(--xy-border);font-size:11.5px;">
+                    <span>已签 <b>${okCount}</b> / 应签 <b>${total}</b>（出勤率 <b>${rate}%</b>）</span>
+                    <span style="font-weight:700;color:${absentCount > 0 ? '#ef4444' : '#10b981'};">${absentCount > 0 ? `缺勤/异常 ${absentCount} 次` : '全勤'}</span>
+                </div>
+                ${peaks ? `<div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;font-size:10.5px;color:var(--xy-text-muted);"><span>点名高频：</span>${peaks}</div>` : ''}
+                ${absentRows ? `<div style="display:flex;flex-direction:column;gap:4px;">${absentRows}</div>` : `<div style="font-size:11px;color:var(--xy-text-muted);">${total > 0 ? '暂无异常缺勤记录。' : '本课程暂无发起过的签到记录。'}</div>`}
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                    <button type="button" class="xy-mini-btn" data-att-act="refresh" style="padding:3px 9px;font-size:10.5px;">刷新签到</button>
+                    <button type="button" class="xy-mini-btn" data-att-act="export" style="padding:3px 9px;font-size:10.5px;">导出核对表 (.docx)</button>
+                </div>`;
+        }
+        return `
+        <div class="xy-overview-panel xy-attendance-card" style="margin-top:8px;padding:12px;">
+            <button type="button" data-att-act="toggle" class="xy-overview-panel-title" style="width:100%;border:0;background:transparent;cursor:pointer;padding:0;margin:0;text-align:left;display:flex;justify-content:space-between;align-items:center;" aria-expanded="${open}">
+                <span style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:750;"><span style="color:var(--xy-accent);">${open ? '▾' : '▸'}</span>签到记录</span>
+                <span style="padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;background:${badgeBg};color:${badgeFg};border:1px solid ${badgeBd};font-variant-numeric:tabular-nums;">${badgeText}</span>
+            </button>
+            <div style="padding-top:10px;display:${open ? 'flex' : 'none'};flex-direction:column;gap:8px;font-size:12px;">${bodyHtml}</div>
+        </div>`;
+    }
+    async function xyAttendanceLoadForCard(data, force = false) {
+        const courseId = String(data?.courseId || '');
+        if (!courseId) return;
+        xyOverviewState.attendanceCache = xyOverviewState.attendanceCache || {};
+        if (!force && xyOverviewState.attendanceCache[courseId] && !xyOverviewState.attendanceCache[courseId].error) return;
+        try {
+            const syncRes = await xyAttendanceSyncCourse({ courseId });
+            const snap = await xyExtDbGet('attendance_snapshots', courseId).catch(() => null);
+            const records = Array.isArray(snap?.records) ? snap.records : [];
+            const absentList = records.filter(r => Number(r.status) !== 1);
+            xyOverviewState.attendanceCache[courseId] = {
+                total: syncRes?.total ?? records.length,
+                absentCount: syncRes?.absentCount ?? absentList.length,
+                absentList,
+                records,
+                peakBuckets: snap?.peakBuckets || [],
+                updatedAt: Date.now()
+            };
+        } catch (err) {
+            xyOverviewState.attendanceCache[courseId] = { error: err?.message || '请求失败', total: 0, absentCount: 0, absentList: [], peakBuckets: [] };
+        }
+        xyOverviewRender(data);
+    }
+    function xyAttendanceCardBind(container, data) {
+        const box = container.querySelector('.xy-attendance-card');
+        if (!box || !data?.courseId) return;
+        box.addEventListener('click', async e => {
+            const btn = e.target?.closest?.('[data-att-act]');
+            if (!btn) return;
+            const act = btn.dataset.attAct;
+            if (act === 'toggle') {
+                xyOverviewState.attendanceExpanded = !xyOverviewState.attendanceExpanded;
+                xyOverviewRender(data);
+                if (xyOverviewState.attendanceExpanded) xyAttendanceLoadForCard(data, false);
+            } else if (act === 'refresh') {
+                btn.disabled = true;
+                btn.textContent = '刷新中…';
+                await xyAttendanceLoadForCard(data, true);
+            } else if (act === 'export') {
+                const snap = xyOverviewState.attendanceCache?.[String(data.courseId)];
+                if (!snap || !Array.isArray(snap.records) || !snap.records.length) {
+                    if (typeof showToast === 'function') showToast('暂无可导出的签到记录', 'warn');
+                    return;
+                }
+                const D = window.docx;
+                if (!D?.Document || !D?.Packer) {
+                    if (typeof showToast === 'function') showToast('Word 导出库未就绪，请稍后重试', 'warn');
+                    return;
+                }
+                const courseTitle = data?.course?.name || data?.courseName || `课程_${data.courseId}`;
+                const children = [
+                    new D.Paragraph({ text: `${courseTitle} · 签到核对表`, heading: D.HeadingLevel.HEADING_1 }),
+                    new D.Paragraph({ text: `导出时间：${new Date().toLocaleString('zh-CN', { hour12: false })} · 共 ${snap.total} 次，异常 ${snap.absentCount} 次` }),
+                    ...snap.records.map((r, i) => {
+                        const ms = Number(r.start_time);
+                        const tStr = Number.isFinite(ms) ? new Date(ms).toLocaleString('zh-CN', { hour12: false }) : '未知时间';
+                        const st = Number(r.status) === 1 ? '已签到' : (Number(r.status) === 2 ? '迟到' : (Number(r.status) === 3 ? '请假' : '未签/缺勤'));
+                        return new D.Paragraph({ text: `${i + 1}. ${tStr} | ${st}${r.class_name ? ' | ' + r.class_name : ''}` });
+                    })
+                ];
+                const doc = new D.Document({ sections: [{ children }] });
+                const blob = await D.Packer.toBlob(doc);
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${courseTitle}_签到核对表.docx`.replace(/[\\/:*?"<>|]/g, '_');
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1500);
+            }
+        });
+    }
+    /* ========== 功能 1：平时分算分沙盘 & 期末保命线 ========== */
+    function xyScoreSandboxDefault(courseId) {
+        return {
+            wHomework: 30, wRegister: 10, wExam: 60,
+            hwMode: 'weighted', // weighted | equal
+            overdueZero: true,
+            regOverride: '',
+            overrides: {}, // taskKey -> number
+            customItems: [] // { id, name, score, max, weight }
+        };
+    }
+    function xyScoreSandboxLoad(courseId) {
+        const key = 'xy_ext_score_sandbox_' + String(courseId || 'default');
+        try {
+            const raw = GM_getValue(key, '');
+            if (raw) return { ...xyScoreSandboxDefault(courseId), ...JSON.parse(raw) };
+        } catch (_) {}
+        return xyScoreSandboxDefault(courseId);
+    }
+    function xyScoreSandboxSave(courseId, cfg) {
+        const key = 'xy_ext_score_sandbox_' + String(courseId || 'default');
+        try { GM_setValue(key, JSON.stringify(cfg)); } catch (_) {}
+    }
+    function xyScoreSandboxCompute(data, cfg) {
+        const tasks = Array.isArray(data?.tasks?.data) ? data.tasks.data : [];
+        let gotSum = 0, maxSum = 0, eqSum = 0, eqCnt = 0;
+        let gradedGot = 0, gradedMax = 0, overdueLossMax = 0, pendingMax = 0, pendingCount = 0, allMax = 0;
+        const now = Date.now();
+        tasks.forEach((task, i) => {
+            const tk = String(task.nodeId || task.title || i);
+            const total = Math.max(0, Number(task.totalScore) || 0);
+            const ov = cfg.overrides[tk];
+            const hasOv = ov !== undefined && ov !== '' && Number.isFinite(Number(ov));
+            const isGraded = task.status?.key === 'graded' && task.myScore !== null && total > 0;
+            const isPending = task.status?.key === 'pending';
+            const deadline = Date.parse(task.endTime || '');
+            const isExpired = task.status?.key === 'expired' || (Number.isFinite(deadline) && deadline <= now && !isGraded && !isPending);
+            if (total > 0) allMax += total;
+            if (isGraded) {
+                gradedGot += Number(task.myScore) || 0;
+                gradedMax += total;
+            }
+            if (isPending) {
+                pendingCount++;
+                if (total > 0) pendingMax += total;
+            }
+            if (isExpired && !isGraded && total > 0) overdueLossMax += total;
+            if (hasOv) {
+                const s = Math.max(0, Number(ov));
+                const den = total > 0 ? total : 100;
+                gotSum += s; maxSum += den;
+                eqSum += (s / den) * 100; eqCnt++;
+            } else if (isGraded) {
+                const s = Math.max(0, Number(task.myScore) || 0);
+                gotSum += s; maxSum += total;
+                eqSum += (s / total) * 100; eqCnt++;
+            } else if (cfg.overdueZero && isExpired && total > 0) {
+                maxSum += total; eqCnt++;
+            }
+        });
+        const hwPct = cfg.hwMode === 'equal'
+            ? (eqCnt > 0 ? eqSum / eqCnt : 0)
+            : (maxSum > 0 ? (gotSum / maxSum) * 100 : 0);
+        const regRate = data?.portrait?.data?.registers?.rate;
+        const regPct = (cfg.regOverride !== '' && Number.isFinite(Number(cfg.regOverride)))
+            ? Math.max(0, Math.min(100, Number(cfg.regOverride)))
+            : (Number.isFinite(Number(regRate)) ? Number(regRate) : 100);
+        const wHw = Math.max(0, Number(cfg.wHomework) || 0);
+        const wReg = Math.max(0, Number(cfg.wRegister) || 0);
+        const wExam = Math.max(0, Number(cfg.wExam) || 0);
+        let customEarned = 0, wCustom = 0;
+        (cfg.customItems || []).forEach(it => {
+            const w = Math.max(0, Number(it.weight) || 0);
+            const m = Math.max(0.01, Number(it.max) || 100);
+            const s = Math.max(0, Math.min(m, Number(it.score) || 0));
+            wCustom += w;
+            customEarned += (s / m) * w;
+        });
+        const wSum = wHw + wReg + wExam + wCustom;
+        const usualMax = wHw + wReg + wCustom;
+        const usualEarned = (hwPct / 100) * wHw + (regPct / 100) * wReg + customEarned;
+        const needFor = target => {
+            if (wExam <= 0) return { state: 'no_exam', text: usualEarned >= target ? '已达标（无期末）' : '无期末占比' };
+            const raw = ((target - usualEarned) / wExam) * 100;
+            if (raw <= 0) return { state: 'done', text: '已稳过' };
+            const need = Math.ceil(raw * 10) / 10;
+            if (need > 100) return { state: 'impossible', text: `需 ${need.toFixed(1)}（>100）` };
+            return { state: 'ok', text: `${need.toFixed(1)} 分` };
+        };
+        const gradedPct = gradedMax > 0 ? (gradedGot / gradedMax) * 100 : null;
+        const overdueLossPct = allMax > 0 ? (overdueLossMax / allMax) * 100 : 0;
+        const pendingPct = allMax > 0 ? (pendingMax / allMax) * 100 : 0;
+        return { hwPct, regPct, wSum, usualEarned, usualMax, wExam, gradedPct, overdueLossPct, pendingCount, pendingPct, lines: { 60: needFor(60), 75: needFor(75), 85: needFor(85), 90: needFor(90) } };
+    }
+    function xyScoreSandboxRender(data) {
+        if (!data || !data.courseId) return '';
+        const cfg = xyScoreSandboxLoad(data.courseId);
+        const r = xyScoreSandboxCompute(data, cfg);
+        const tasks = Array.isArray(data?.tasks?.data) ? data.tasks.data : [];
+        const inBg = T('rgba(15,23,42,0.55)', '#ffffff');
+        const inFg = T('#e2e8f0', '#0f172a');
+        const optBg = T('#0f172a', '#ffffff');
+        const cardBg = T('rgba(15,23,42,0.38)', 'rgba(248,250,252,0.92)');
+        const inStyle = `box-sizing:border-box;padding:3px 6px;border:1px solid var(--xy-border);border-radius:6px;background:${inBg};color:${inFg};font-size:11px;font-variant-numeric:tabular-nums;`;
+        const wOk = Math.abs(r.wSum - 100) <= 0.01;
+        const toneOf = st => st === 'done'
+            ? { fg: T('#34d399', '#059669'), bg: T('rgba(16,185,129,0.14)', '#ecfdf5'), bd: T('rgba(16,185,129,0.3)', '#a7f3d0') }
+            : st === 'impossible'
+                ? { fg: T('#f87171', '#dc2626'), bg: T('rgba(239,68,68,0.14)', '#fef2f2'), bd: T('rgba(239,68,68,0.3)', '#fecaca') }
+                : st === 'no_exam'
+                    ? { fg: T('#94a3b8', '#475569'), bg: T('rgba(148,163,184,0.14)', '#f1f5f9'), bd: 'var(--xy-border)' }
+                    : { fg: T('#a5b4fc', '#4338ca'), bg: T('rgba(99,102,241,0.16)', '#eef2ff'), bd: T('rgba(129,140,248,0.32)', '#c7d2fe') };
+        const t60 = toneOf(r.lines[60].state);
+        const earnedPct = Math.max(0, Math.min(100, r.usualEarned));
+        const maxPct = Math.max(0, Math.min(100, r.usualMax));
+        const tierLabels = [[60, '及格'], [75, '良好'], [85, '优秀'], [90, '冲刺']];
+        const badgeHtml = tierLabels.map(([g, lbl]) => {
+            const tn = toneOf(r.lines[g].state);
+            return `<div style="text-align:center;padding:6px 3px;border-radius:8px;background:${tn.bg};border:1px solid ${tn.bd};">
+                <div style="font-size:10px;color:var(--xy-text-muted);">${g} ${lbl}</div>
+                <div style="font-size:11.5px;font-weight:750;color:${tn.fg};font-variant-numeric:tabular-nums;margin-top:1px;">${escapeHtml(r.lines[g].text)}</div>
+            </div>`;
+        }).join('');
+        const weightRow = (lbl, key, val, color) => `
+            <div style="display:grid;grid-template-columns:48px 1fr 50px;align-items:center;gap:8px;font-size:11px;">
+                <span style="color:var(--xy-text-muted);font-weight:600;">${lbl}</span>
+                <input type="range" min="0" max="100" step="5" data-sb-w="${key}" value="${val}" style="width:100%;height:4px;accent-color:${color};cursor:pointer;">
+                <div style="position:relative;display:flex;align-items:center;">
+                    <input type="number" min="0" max="100" data-sb-w="${key}" value="${val}" style="width:100%;padding-right:14px;text-align:right;${inStyle}">
+                    <span style="position:absolute;right:5px;font-size:10px;color:var(--xy-text-muted);pointer-events:none;">%</span>
+                </div>
+            </div>`;
+        const wPill = wOk
+            ? `<span style="padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:${T('rgba(16,185,129,0.16)','#ecfdf5')};color:${T('#34d399','#059669')};">合计 100% ✓</span>`
+            : `<span style="display:inline-flex;align-items:center;gap:5px;font-size:10px;color:${T('#fbbf24','#b45309')};font-weight:600;"><span>合计 ${r.wSum.toFixed(1)}%</span><a href="#" data-sb-act="norm" style="color:${T('#a5b4fc','#4f46e5')};text-decoration:none;border:1px solid var(--xy-border);border-radius:999px;padding:0 6px;">归一化</a><a href="#" data-sb-act="auto-exam" style="color:${T('#a5b4fc','#4f46e5')};text-decoration:none;border:1px solid var(--xy-border);border-radius:999px;padding:0 6px;">补期末</a></span>`;
+        const taskRows = tasks.slice(0, 30).map((t, i) => {
+            const tk = escapeHtml(String(t.nodeId || t.title || i));
+            const ov = cfg.overrides[String(t.nodeId || t.title || i)] ?? '';
+            const real = t.status?.key === 'graded' ? `${t.myScore ?? 0}/${t.totalScore}` : (t.totalScore > 0 ? `未出/${t.totalScore}` : '无分');
+            return `<div style="display:flex;align-items:center;gap:6px;font-size:11px;padding:5px 0;border-bottom:1px dashed var(--xy-border);">
+                <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;" title="${escapeHtml(t.title)}">${escapeHtml(t.title)}</span>
+                <span style="color:var(--xy-text-muted);flex:none;font-variant-numeric:tabular-nums;">${escapeHtml(real)}</span>
+                <input type="number" step="0.5" min="0" data-sb-ov="${tk}" value="${escapeHtml(String(ov))}" placeholder="估/改" style="width:54px;text-align:right;${inStyle}">
+            </div>`;
+        }).join('');
+        const customRows = (cfg.customItems || []).map((it, idx) => `
+            <div style="display:grid;grid-template-columns:1fr 48px 8px 52px 52px 18px;align-items:center;gap:4px;font-size:11px;margin-top:6px;">
+                <input type="text" data-sb-cname="${idx}" value="${escapeHtml(it.name || '')}" placeholder="名称(如实验)" style="min-width:0;${inStyle}">
+                <input type="text" inputmode="decimal" data-sb-cscore="${idx}" value="${it.score}" style="width:100%;text-align:center;${inStyle}" title="得分">
+                <span style="text-align:center;color:var(--xy-text-muted);">/</span>
+                <input type="text" inputmode="decimal" data-sb-cmax="${idx}" value="${it.max}" style="width:100%;text-align:center;${inStyle}" title="满分">
+                <div style="position:relative;display:flex;align-items:center;">
+                    <input type="text" inputmode="decimal" data-sb-cw="${idx}" value="${it.weight}" style="width:100%;padding-right:14px;text-align:center;${inStyle}" title="占总评%">
+                    <span style="position:absolute;right:5px;font-size:10px;color:var(--xy-text-muted);pointer-events:none;">%</span>
+                </div>
+                <button type="button" data-sb-cdel="${idx}" style="border:0;background:transparent;color:#ef4444;cursor:pointer;font-size:14px;line-height:1;padding:0;" title="删除">×</button>
+            </div>`).join('');
+        const boxOpen = !!xyOverviewState.sandboxExpanded;
+        const tasksOpen = !!xyOverviewState.sandboxTasksExpanded;
+        const diagDot = r.overdueLossPct > 0 ? '#f59e0b' : '#10b981';
+        return `
+        <div class="xy-overview-panel xy-score-sandbox" style="margin-top:10px;padding:12px;">
+            <button type="button" data-sb-act="toggle-box" class="xy-overview-panel-title" style="width:100%;border:0;background:transparent;cursor:pointer;padding:0;margin:0;text-align:left;display:flex;justify-content:space-between;align-items:center;" aria-expanded="${boxOpen}">
+                <span style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;font-weight:750;"><span style="color:var(--xy-accent);">${boxOpen ? '▾' : '▸'}</span>成绩测算</span>
+                <span style="padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;background:${t60.bg};color:${t60.fg};border:1px solid ${t60.bd};font-variant-numeric:tabular-nums;">及格 ${escapeHtml(r.lines[60].text)}</span>
+            </button>
+            <div style="padding-top:10px;display:${boxOpen ? 'flex' : 'none'};flex-direction:column;gap:9px;font-size:12px;">
+                <div style="padding:12px;border-radius:11px;background:${T('linear-gradient(135deg,rgba(99,102,241,0.18),rgba(139,92,246,0.08))','linear-gradient(135deg,#eef2ff,#f5f3ff)')};border:1px solid ${T('rgba(129,140,248,0.28)','#c7d2fe')};">
+                    <div style="display:flex;justify-content:space-between;align-items:baseline;gap:8px;">
+                        <div>
+                            <div style="font-size:10.5px;color:var(--xy-text-muted);font-weight:600;">已落袋平时分</div>
+                            <div style="font-size:22px;font-weight:800;line-height:1.2;font-variant-numeric:tabular-nums;color:${T('#f8fafc','#1e1b4b')};">${r.usualEarned.toFixed(1)}<span style="font-size:12px;font-weight:600;color:var(--xy-text-muted);"> / ${r.usualMax.toFixed(1)}</span></div>
+                        </div>
+                        <div style="text-align:right;">
+                            <div style="font-size:10.5px;color:var(--xy-text-muted);font-weight:600;">期末及格线</div>
+                            <div style="font-size:16px;font-weight:800;color:${t60.fg};font-variant-numeric:tabular-nums;">${escapeHtml(r.lines[60].text)}</div>
+                        </div>
+                    </div>
+                    <div style="position:relative;height:7px;border-radius:999px;background:${T('rgba(15,23,42,0.45)','rgba(99,102,241,0.12)')};margin:9px 0 8px;overflow:hidden;">
+                        <div style="position:absolute;left:0;top:0;bottom:0;width:${maxPct}%;background:${T('rgba(129,140,248,0.25)','rgba(99,102,241,0.18)')};border-radius:999px;"></div>
+                        <div style="position:absolute;left:0;top:0;bottom:0;width:${earnedPct}%;background:linear-gradient(90deg,#6366f1,#8b5cf6);border-radius:999px;transition:width .25s ease;"></div>
+                        <div title="60 分及格线" style="position:absolute;left:60%;top:0;bottom:0;width:2px;background:${T('rgba(248,250,252,0.7)','rgba(30,27,75,0.4)')};"></div>
+                    </div>
+                    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:5px;">${badgeHtml}</div>
+                    <div style="font-size:10px;color:var(--xy-text-muted);margin-top:6px;">向上保留 1 位小数 · 部分课程另有期末卷面最低门槛</div>
+                </div>
+                <div style="padding:10px 11px;border-radius:10px;background:${cardBg};border:1px solid var(--xy-border);display:flex;flex-direction:column;gap:7px;">
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;"><span>权重分配</span>${wPill}</div>
+                    ${weightRow('平时作业', 'wHomework', cfg.wHomework, '#6366f1')}
+                    ${weightRow('课堂签到', 'wRegister', cfg.wRegister, '#10b981')}
+                    ${weightRow('期末考试', 'wExam', cfg.wExam, '#8b5cf6')}
+                </div>
+                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;flex-wrap:wrap;padding:7px 10px;border-radius:9px;background:${cardBg};border:1px solid var(--xy-border);">
+                    <label style="display:inline-flex;align-items:center;gap:4px;">签到%<input type="number" min="0" max="100" data-sb-reg="1" value="${cfg.regOverride}" placeholder="${r.regPct.toFixed(0)}" style="width:48px;text-align:right;${inStyle}"></label>
+                    <label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer;"><input type="checkbox" data-sb-overdue="1" ${cfg.overdueZero ? 'checked' : ''} style="accent-color:#6366f1;"> 逾期按0</label>
+                    <select data-sb-mode="1" style="${inStyle}">
+                        <option value="weighted" style="background:${optBg};color:${inFg};" ${cfg.hwMode==='weighted'?'selected':''}>按满分加权</option>
+                        <option value="equal" style="background:${optBg};color:${inFg};" ${cfg.hwMode==='equal'?'selected':''}>等权均值</option>
+                    </select>
+                </div>
+                <div style="display:flex;align-items:center;gap:6px;font-size:11px;color:var(--xy-text-muted);padding:6px 10px;border-radius:8px;background:${cardBg};border:1px solid var(--xy-border);">
+                    <span style="width:6px;height:6px;border-radius:50%;background:${diagDot};flex:none;"></span>
+                    <span>已批改得分率 <b>${r.gradedPct !== null ? r.gradedPct.toFixed(1) + '%' : '暂无'}</b>${r.pendingCount > 0 ? ` · 未批改 <b>${r.pendingCount}</b> 项（占 <b>${r.pendingPct.toFixed(1)}%</b>）` : ''}${r.overdueLossPct > 0 ? ` · 逾期/未交约损 <b>${r.overdueLossPct.toFixed(1)}%</b> 任务分` : ' · 无逾期失分'}</span>
+                </div>
+                <div style="padding:8px 10px;border-radius:9px;background:${cardBg};border:1px solid var(--xy-border);">
+                    <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;font-weight:700;"><span>自定义项（实验 / 期中 / 课堂）</span><button type="button" class="xy-mini-btn" data-sb-act="add-custom" style="padding:2px 8px;font-size:10.5px;">+ 新增</button></div>
+                    ${customRows || '<div style="font-size:10.5px;color:var(--xy-text-muted);margin-top:4px;">暂无自定义加减分项</div>'}
+                </div>
+                ${taskRows ? `<div style="border-top:1px solid var(--xy-border);padding-top:6px;"><button type="button" data-sb-act="toggle-tasks" style="width:100%;border:0;background:transparent;cursor:pointer;padding:4px 0;text-align:left;display:flex;justify-content:space-between;color:var(--xy-text-muted);font-weight:600;font-size:11px;" aria-expanded="${tasksOpen}"><span>${tasksOpen ? '▾' : '▸'} 逐项估分 / 覆盖（共 ${tasks.length} 项）</span></button><div style="display:${tasksOpen ? 'block' : 'none'};max-height:170px;overflow:auto;margin-top:4px;padding-right:2px;">${taskRows}</div></div>` : ''}
+            </div>
+        </div>`;
+    }
+    function xyScoreSandboxBind(container, data) {
+        const box = container.querySelector('.xy-score-sandbox');
+        if (!box || !data?.courseId) return;
+        const rerender = () => xyOverviewRender(data);
+        box.addEventListener('click', e => {
+            const btn = e.target?.closest?.('[data-sb-act], [data-sb-cdel]');
+            if (!btn) return;
+            const act = btn.dataset.sbAct;
+            const cdel = btn.dataset.sbCdel;
+            e.preventDefault();
+            if (act === 'toggle-box') { xyOverviewState.sandboxExpanded = !xyOverviewState.sandboxExpanded; rerender(); return; }
+            if (act === 'toggle-tasks') { xyOverviewState.sandboxTasksExpanded = !xyOverviewState.sandboxTasksExpanded; rerender(); return; }
+            const cfg = xyScoreSandboxLoad(data.courseId);
+            if (act === 'norm') {
+                const cSum = (cfg.customItems || []).reduce((s, x) => s + (Math.max(0, Number(x.weight) || 0)), 0);
+                const sum = (Number(cfg.wHomework) || 0) + (Number(cfg.wRegister) || 0) + (Number(cfg.wExam) || 0) + cSum;
+                if (sum > 0) {
+                    const f = 100 / sum;
+                    cfg.wHomework = +(cfg.wHomework * f).toFixed(1);
+                    cfg.wRegister = +(cfg.wRegister * f).toFixed(1);
+                    cfg.wExam = +(100 - cfg.wHomework - cfg.wRegister - cSum * f).toFixed(1);
+                }
+            } else if (act === 'auto-exam') {
+                const cSum = (cfg.customItems || []).reduce((s, x) => s + (Math.max(0, Number(x.weight) || 0)), 0);
+                cfg.wExam = Math.max(0, +(100 - (Number(cfg.wHomework) || 0) - (Number(cfg.wRegister) || 0) - cSum).toFixed(1));
+            } else if (act === 'add-custom') {
+                cfg.customItems.push({ id: Date.now(), name: '实验', score: 90, max: 100, weight: 10 });
+            } else if (cdel !== undefined) {
+                cfg.customItems.splice(Number(cdel), 1);
+            }
+            xyScoreSandboxSave(data.courseId, cfg);
+            rerender();
+        });
+        box.addEventListener('change', e => {
+            const t = e.target, ds = t?.dataset || {};
+            const cfg = xyScoreSandboxLoad(data.courseId);
+            if (ds.sbW) cfg[ds.sbW] = Math.max(0, Number(t.value) || 0);
+            else if (ds.sbReg) cfg.regOverride = t.value === '' ? '' : Math.max(0, Math.min(100, Number(t.value) || 0));
+            else if (ds.sbOverdue) cfg.overdueZero = t.checked;
+            else if (ds.sbMode) cfg.hwMode = t.value;
+            else if (ds.sbOv !== undefined) { if (t.value === '') delete cfg.overrides[ds.sbOv]; else cfg.overrides[ds.sbOv] = t.value; }
+            else if (ds.sbCname !== undefined) cfg.customItems[Number(ds.sbCname)].name = t.value;
+            else if (ds.sbCscore !== undefined) cfg.customItems[Number(ds.sbCscore)].score = Number(t.value) || 0;
+            else if (ds.sbCmax !== undefined) cfg.customItems[Number(ds.sbCmax)].max = Math.max(1, Number(t.value) || 100);
+            else if (ds.sbCw !== undefined) cfg.customItems[Number(ds.sbCw)].weight = Math.max(0, Number(t.value) || 0);
+            else return;
+            xyScoreSandboxSave(data.courseId, cfg);
+            rerender();
+        });
     }
     /**
      * 单课程四路数据并发拉取与容错聚合。
@@ -5667,17 +6209,23 @@ function xyChoiceIds(items, raw) {
             if (key && pendingKeys.has(key)) return false;
             return !['actionable', 'expired', 'unsubmitted'].includes(task?.status?.key);
         });
-        const actionable = pending.filter(task => {
+        const locked = pending.filter(task => {
+            const startAt = Date.parse(task?.startTime || task?.start_time || '');
+            return Number.isFinite(startAt) && startAt > now;
+        });
+        const unlockedPending = pending.filter(task => !locked.includes(task));
+        const actionable = unlockedPending.filter(task => {
             const deadline = Date.parse(task?.endTime || task?.end_time || '');
             return !Number.isFinite(deadline) || deadline > now;
         });
-        const expired = pending.filter(task => !actionable.includes(task));
+        const expired = unlockedPending.filter(task => !actionable.includes(task));
         return {
             completed,
             completedCount,
             actionable,
+            locked,
             expired,
-            uncertainCount: Math.max(0, taskCount - completedCount - actionable.length - expired.length)
+            uncertainCount: Math.max(0, taskCount - completedCount - actionable.length - locked.length - expired.length)
         };
     }
     /**
@@ -5903,6 +6451,9 @@ function xyChoiceIds(items, raw) {
                     );
                     course.portrait = xyOverviewNormalizePortrait(portraitData);
                     course.portraitState = 'loaded';
+                    xyAttendanceSyncCourse(course).then(() => {
+                        if (xyCourseDashboardState.filter === 'absent') xyCourseDashboardRender();
+                    }).catch(() => null);
                 } catch (error) {
                     course.portrait = null;
                     course.portraitState = 'error';
@@ -6070,11 +6621,11 @@ function xyChoiceIds(items, raw) {
         /* 摘要计数口径与分组保持一致：明细已装载时用分类结果（待批阅=已完成，
          * 不计入未完成），未装载时才退回平台待办计数（它会把待批阅也算未完成） */
         const detailCounts = course.taskDetailsState === 'loaded' && course.taskDetails
-            ? { actionable: course.taskDetails.actionable.length, expired: course.taskDetails.expired.length }
+            ? { actionable: course.taskDetails.actionable.length, locked: (course.taskDetails.locked || []).length, expired: course.taskDetails.expired.length }
             : null;
         const summary = breakdown.actionableCount === null
             ? `已完成 ${breakdown.finishedCount} / ${breakdown.taskCount} · 待办状态暂不可用`
-            : `已完成 ${breakdown.finishedCount} / ${breakdown.taskCount} · 未完成 ${detailCounts ? detailCounts.actionable : breakdown.actionableCount} · 已截止 ${detailCounts ? detailCounts.expired : breakdown.expiredCount}`;
+            : `已完成 ${breakdown.finishedCount} / ${breakdown.taskCount} · 未完成 ${detailCounts ? detailCounts.actionable : breakdown.actionableCount}${detailCounts && detailCounts.locked ? ` · 未开始 ${detailCounts.locked}` : ''} · 已截止 ${detailCounts ? detailCounts.expired : breakdown.expiredCount}`;
         let body = '';
         if (expanded && course.taskDetailsState === 'loading') {
             body = '<div class="xy-course-dashboard-details-state"><span class="xy-overview-spinner" aria-hidden="true"></span>正在读取任务明细</div>';
@@ -6103,6 +6654,7 @@ function xyChoiceIds(items, raw) {
             body = `<div class="xy-course-dashboard-task-groups">
                 ${renderGroup('completed', '已完成', details.completedCount, details.completed, completedExtra)}
                 ${renderGroup('actionable', '未完成', details.actionable.length, details.actionable)}
+                ${renderGroup('locked', '未开始', (details.locked || []).length, details.locked || [])}
                 ${renderGroup('expired', '已截止', details.expired.length, details.expired)}
                 ${renderGroup('uncertain', '状态待确认', details.uncertainCount, [], uncertainExtra)}
             </div>`;
@@ -6129,9 +6681,536 @@ function xyChoiceIds(items, raw) {
                 if (query && !course.courseName.toLocaleLowerCase('zh-CN').includes(query)) return false;
                 if (xyCourseDashboardState.filter === 'pending') return course.pendingCount > 0;
                 if (xyCourseDashboardState.filter === 'no-pending') return course.pendingCount === 0;
+                if (xyCourseDashboardState.filter === 'absent') return (course.absentCount || 0) > 0;
                 return true;
             });
         return xyCourseDashboardSortCourses(visibleCourses);
+    }
+    /* ========== 独立 IndexedDB：XiaoyaAssistantExtraDB (v1) ========== */
+    const XY_EXT_DB_NAME = 'XiaoyaAssistantExtraDB';
+    let _xyExtDbPromise = null;
+    function xyExtDbOpen() {
+        if (_xyExtDbPromise) return _xyExtDbPromise;
+        _xyExtDbPromise = new Promise((resolve, reject) => {
+            const req = indexedDB.open(XY_EXT_DB_NAME, 1);
+            req.onupgradeneeded = () => {
+                const db = req.result;
+                if (!db.objectStoreNames.contains('dir_handles')) db.createObjectStore('dir_handles', { keyPath: 'courseId' });
+                if (!db.objectStoreNames.contains('sync_manifests')) db.createObjectStore('sync_manifests', { keyPath: 'courseId' });
+                if (!db.objectStoreNames.contains('wrong_questions')) {
+                    const ws = db.createObjectStore('wrong_questions', { keyPath: 'uid' });
+                    ws.createIndex('courseId', 'courseId', { unique: false });
+                }
+                if (!db.objectStoreNames.contains('attendance_snapshots')) db.createObjectStore('attendance_snapshots', { keyPath: 'courseId' });
+            };
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => { _xyExtDbPromise = null; reject(req.error); };
+        });
+        return _xyExtDbPromise;
+    }
+    async function xyExtDbOp(storeName, mode, fn) {
+        const db = await xyExtDbOpen();
+        return new Promise((resolve, reject) => {
+            const tx = db.transaction(storeName, mode);
+            const store = tx.objectStore(storeName);
+            const req = fn(store);
+            req.onsuccess = () => resolve(req.result);
+            req.onerror = () => reject(req.error);
+        });
+    }
+    const xyExtDbGet = (s, k) => xyExtDbOp(s, 'readonly', st => st.get(k));
+    const xyExtDbPut = (s, v) => xyExtDbOp(s, 'readwrite', st => st.put(v));
+    const xyExtDbGetAll = s => xyExtDbOp(s, 'readonly', st => st.getAll());
+    const xyExtDbDelete = (s, k) => xyExtDbOp(s, 'readwrite', st => st.delete(k));
+
+    /* ========== 功能 3：本地文件夹镜像同步（File System Access API） ========== */
+    function xySanitizeSeg(name) {
+        return String(name || '未命名').replace(/[<>:"/\\|?*\x00-\x1f]/g, '_').replace(/\.+$/g, '').trim().slice(0, 80) || '未命名';
+    }
+    async function xyMirrorSyncCourse() {
+        const statusEl = document.getElementById('xy-dl-ext-status');
+        const setMsg = t => { if (statusEl) statusEl.textContent = t; };
+        if (typeof window.showDirectoryPicker !== 'function') {
+            setMsg('⚠️ 当前浏览器不支持本地文件夹镜像同步（请使用新版 Chrome / Edge 桌面端），仍可使用原下载功能。');
+            return;
+        }
+        const courseId = String(dlState.downloadCourseGroupKey || dlState.lastCourseGroupId || '');
+        const files = Array.isArray(dlState.downloadFiles) ? dlState.downloadFiles : [];
+        if (!courseId || !files.length) { setMsg('请先打开课程并等待课件列表加载完成。'); return; }
+        let rec = await xyExtDbGet('dir_handles', courseId).catch(() => null);
+        let rootHandle = rec?.handle || null;
+        if (rootHandle) {
+            try {
+                let perm = await rootHandle.queryPermission({ mode: 'readwrite' });
+                if (perm !== 'granted') perm = await rootHandle.requestPermission({ mode: 'readwrite' });
+                if (perm !== 'granted') rootHandle = null;
+            } catch (_) { rootHandle = null; }
+        }
+        if (!rootHandle) {
+            try { rootHandle = await window.showDirectoryPicker({ mode: 'readwrite' }); }
+            catch (_) { setMsg('已取消选择目录。'); return; }
+            await xyExtDbPut('dir_handles', { courseId, handle: rootHandle, updatedAt: Date.now() }).catch(() => {});
+        }
+        const manifestRec = await xyExtDbGet('sync_manifests', courseId).catch(() => null);
+        const manifest = manifestRec?.items || {};
+        const toAdd = [], toUpdate = [];
+        let skipped = 0;
+        for (const f of files) {
+            const rid = String(dlResourceId(f) || f.id || f.node_id || '');
+            if (!rid) continue;
+            const prev = manifest[rid];
+            const remoteTime = String(f.__createdAt || '');
+            if (!prev) toAdd.push({ f, rid, remoteTime });
+            else if (remoteTime && prev.remoteCreatedAt && remoteTime !== prev.remoteCreatedAt) toUpdate.push({ f, rid, remoteTime });
+            else skipped++;
+        }
+        if (!toAdd.length && !toUpdate.length) {
+            setMsg(`✅ 已是最新：跳过 ${skipped} 份未变更课件。`);
+            return;
+        }
+        if (!window.confirm(`Diff 预览：\n• 新增 ${toAdd.length} 份\n• 更新替换 ${toUpdate.length} 份\n• 未变跳过 ${skipped} 份\n\n是否开始同步到「${rootHandle.name}」？`)) return;
+        const queue = [...toAdd, ...toUpdate];
+        let done = 0, fail = 0;
+        for (const { f, rid, remoteTime } of queue) {
+            setMsg(`同步中 ${done + fail + 1}/${queue.length}：${f.name || f.title || rid}`);
+            try {
+                const url = await getFileDownloadUrl(f);
+                if (!url) { fail++; continue; }
+                const unitPath = Array.isArray(f.__unitPath) ? f.__unitPath : [];
+                let dir = rootHandle;
+                for (const seg of unitPath) dir = await dir.getDirectoryHandle(xySanitizeSeg(seg), { create: true });
+                const fileName = xySanitizeSeg(f.name || f.title || rid);
+                const fh = await dir.getFileHandle(fileName, { create: true });
+                const writable = await fh.createWritable();
+                const isSameOrigin = url.startsWith('/') || url.startsWith(location.origin);
+                if (isSameOrigin) {
+                    const res = await fetch(url, { credentials: 'include' });
+                    if (!res.ok) throw new Error('HTTP ' + res.status);
+                    if (res.body && typeof res.body.pipeTo === 'function') await res.body.pipeTo(writable);
+                    else { await writable.write(await res.blob()); await writable.close(); }
+                } else {
+                    const blob = await new Promise((resolve, reject) => GM_xmlhttpRequest({
+                        method: 'GET', url, responseType: 'blob',
+                        onload: r => (r.status >= 200 && r.status < 300) ? resolve(r.response) : reject(new Error('HTTP ' + r.status)),
+                        onerror: () => reject(new Error('网络错误'))
+                    }));
+                    await writable.write(blob);
+                    await writable.close();
+                }
+                manifest[rid] = { relPath: unitPath.concat(fileName).join('/'), remoteCreatedAt: remoteTime, syncedAt: Date.now() };
+                done++;
+            } catch (_) { fail++; }
+        }
+        await xyExtDbPut('sync_manifests', { courseId, items: manifest, updatedAt: Date.now() }).catch(() => {});
+        setMsg(`✅ 镜像同步完成：成功 ${done} 份，失败 ${fail} 份，跳过 ${skipped} 份。`);
+    }
+
+    /* ========== 功能 2：错题自动整理 & 下载区批量导出题目 ========== */
+    async function xyWrongBookCapture(questions, subResult, meta = {}) {
+        if (!subResult) return 0;
+        const courseId = String(meta.courseId || hwGroupId || '');
+        const nodeId = String(meta.nodeId || hwNodeId || '');
+        const paperId = String(meta.paperId || hwPaperId || '');
+        if (!courseId) return 0;
+        let saved = 0;
+        const saveItem = async (qid, qType, stem, stdAnswer, myAnswer, mine, total) => {
+            if (!qid) return;
+            const uid = `${courseId}:${nodeId}:${paperId}:${qid}`;
+            const prev = await xyExtDbGet('wrong_questions', uid).catch(() => null);
+            await xyExtDbPut('wrong_questions', {
+                uid, courseId, courseName: meta.courseName || '',
+                nodeId, paperId, paperTitle: meta.paperTitle || '',
+                questionId: String(qid), qType: qType || 0,
+                stem: String(stem || '').slice(0, 2000),
+                stdAnswer: String(stdAnswer || '').slice(0, 1000),
+                myAnswer: String(myAnswer || '').slice(0, 1000),
+                myScore: Number.isFinite(mine) ? mine : 0,
+                totalScore: Number.isFinite(total) ? total : 0,
+                mastered: prev?.mastered || false,
+                wrongCount: (prev?.wrongCount || 0) + 1,
+                updatedAt: Date.now()
+            }).catch(() => {});
+            saved++;
+        };
+        if (subResult.state === 'submitted' && Array.isArray(subResult.questionResults)) {
+            for (const qr of subResult.questionResults) {
+                const m = String(qr.scoreText || '').match(/([\d.]+)\s*\/\s*([\d.]+)/);
+                const mine = m ? Number(m[1]) : NaN;
+                const total = m ? Number(m[2]) : NaN;
+                const isWrong = (Number.isFinite(mine) && Number.isFinite(total) && total > 0 && mine < total)
+                    || qr.tone === 'bad'
+                    || qr.tone === 'partial'
+                    || /错|部分得分/.test(String(qr.stateLabel || ''));
+                if (!isWrong) continue;
+                await saveItem(qr.id || qr.index, qr.type, qr.title, qr.standardAnswer, qr.userAnswer, mine, total);
+            }
+            return saved;
+        }
+        const answers = subResult?.answer_record?.answers;
+        if (Array.isArray(questions) && Array.isArray(answers) && answers.length) {
+            const am = new Map(answers.map(a => [String(a.question_id), a]));
+            for (const q of questions) {
+                const qid = String(q.id || q.question_id || '');
+                const a = am.get(qid);
+                if (!a) continue;
+                const s = hwToNum(a?.score);
+                const c = hwToNum(a?.correct);
+                const fs = hwToNum(q.score ?? q.total_score);
+                const isWrong = c === 1 || (s !== null && (s === 0 || (fs !== null && fs > 0 && s < fs)));
+                if (!isWrong) continue;
+                await saveItem(
+                    qid, q.type,
+                    hwExtractPlainText(q.title || q.content || q.description),
+                    hwExtractPlainText(q.answer || ''),
+                    hwExtractPlainText(a?.answer || ''),
+                    s !== null ? s : 0, fs !== null ? fs : 0
+                );
+            }
+        }
+        return saved;
+    }
+    let _xyBatchExportAbort = false, _xyBatchExportRunning = false;
+    let _xyCoursePaperNodes = [];
+    async function xyRenderCoursePapersPanel() {
+        const panel = document.getElementById('xy-dl-papers-panel');
+        if (!panel) return;
+        const courseId = String(dlState.downloadCourseGroupKey || dlState.lastCourseGroupId || getCourseGroupId() || '');
+        if (!courseId) { panel.innerHTML = '<div style="font-size:11px;color:var(--xy-text-muted);padding:4px 0;">请先打开课程页面后再加载作业列表。</div>'; return; }
+        panel.innerHTML = '<div style="font-size:11px;color:var(--xy-text-muted);padding:4px 0;">正在读取本课作业/测验列表…</div>';
+        const seen = new Set();
+        const nodes = [];
+        const pushNode = (nid, title, scoreText) => {
+            const id = String(nid || '').trim();
+            if (!id || seen.has(id)) return;
+            seen.add(id);
+            nodes.push({ nid: id, title: String(title || id), scoreText: String(scoreText || '') });
+        };
+        try {
+            const survey = await xyOverviewFetchJson(`/api/jx-stat/group/task/survey/student?group_id=${encodeURIComponent(courseId)}`);
+            const arr = Array.isArray(survey) ? survey : (Array.isArray(survey?.data) ? survey.data : []);
+            arr.forEach(it => {
+                const sc = (it?.my_score !== null && it?.my_score !== undefined && Number(it?.total_score) > 0)
+                    ? `${it.my_score}/${it.total_score}`
+                    : (Number(it?.total_score) > 0 ? `满分${it.total_score}` : '');
+                pushNode(it?.node_id || it?.nodeId, it?.title || it?.name, sc);
+            });
+        } catch (_) {}
+        if (!nodes.length && dlState.courseResourcesCache) {
+            const walk = list => {
+                if (!list) return;
+                const items = Array.isArray(list) ? list : Object.values(list);
+                for (const it of items) {
+                    if (!it || typeof it !== 'object') continue;
+                    const nm = String(it.name || it.title || '');
+                    if (it.paper_id || /作业|测验|考试|练习|测试/.test(nm)) pushNode(it.node_id || it.id || dlResourceId(it), nm, '');
+                    if (it.children) walk(it.children);
+                    if (it.child_nodes) walk(it.child_nodes);
+                    if (it.items) walk(it.items);
+                }
+            };
+            walk(dlState.courseResourcesCache);
+        }
+        _xyCoursePaperNodes = nodes;
+        if (!nodes.length) {
+            panel.innerHTML = '<div style="font-size:11px;color:var(--xy-text-muted);padding:4px 0;">未在当前课程中找到可导出的作业/测验节点。</div>';
+            return;
+        }
+        const rowBg = T('rgba(15,23,42,0.42)', '#ffffff');
+        const chipBg = T('rgba(99,102,241,0.16)', '#eef2ff');
+        const chipFg = T('#c7d2fe', '#4338ca');
+        const chipBd = T('rgba(129,140,248,0.3)', '#c7d2fe');
+        const rows = nodes.map((n, i) => `
+            <label style="display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:8px;font-size:11.5px;cursor:pointer;background:${rowBg};border:1px solid var(--xy-border);margin-bottom:5px;">
+                <input type="checkbox" class="xy-pp-chk" data-idx="${i}" checked style="accent-color:#6366f1;flex:none;width:13px;height:13px;margin:0;">
+                <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500;" title="${escapeHtml(n.title)}">${escapeHtml(n.title)}</span>
+                ${n.scoreText ? `<span style="padding:1px 6px;border-radius:999px;font-size:10px;font-weight:700;background:${n.scoreText.includes('/') ? chipBg : T('rgba(148,163,184,0.14)','#f1f5f9')};color:${n.scoreText.includes('/') ? chipFg : 'var(--xy-text-muted)'};flex:none;font-variant-numeric:tabular-nums;">${escapeHtml(n.scoreText)}</span>` : ''}
+            </label>`).join('');
+        const pillStyle = `display:flex;align-items:center;justify-content:center;gap:4px;padding:5px 4px;border-radius:8px;background:${rowBg};border:1px solid var(--xy-border);font-size:11px;font-weight:600;cursor:pointer;`;
+        panel.innerHTML = `
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+                <div style="display:inline-flex;align-items:center;gap:6px;">
+                    <span style="font-size:12px;font-weight:750;">作业与测验导出</span>
+                    <span id="xy-pp-count" style="padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:${chipBg};color:${chipFg};border:1px solid ${chipBd};font-variant-numeric:tabular-nums;">已选 ${nodes.length} / ${nodes.length}</span>
+                </div>
+                <button type="button" class="xy-mini-btn" data-pp-act="refresh" style="padding:2px 8px;font-size:10.5px;border-radius:6px;">刷新</button>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px;">
+                <label style="${pillStyle}"><input type="checkbox" id="xy-pp-q" checked style="accent-color:#6366f1;margin:0;">题目</label>
+                <label style="${pillStyle}"><input type="checkbox" id="xy-pp-std" checked style="accent-color:#6366f1;margin:0;">标答</label>
+                <label style="${pillStyle}"><input type="checkbox" id="xy-pp-mine" checked style="accent-color:#6366f1;margin:0;">我的作答</label>
+            </div>
+            <div style="max-height:185px;overflow:auto;margin-bottom:8px;padding-right:2px;scrollbar-width:thin;">${rows}</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px;border-top:1px solid var(--xy-border);">
+                <div style="display:flex;gap:4px;">
+                    <button type="button" class="xy-mini-btn" data-pp-act="all" style="padding:3px 7px;font-size:10.5px;border-radius:6px;">全选</button>
+                    <button type="button" class="xy-mini-btn" data-pp-act="inv" style="padding:3px 7px;font-size:10.5px;border-radius:6px;">反选</button>
+                    <button type="button" class="xy-mini-btn" data-pp-act="none" style="padding:3px 7px;font-size:10.5px;border-radius:6px;">清空</button>
+                </div>
+                <button type="button" id="xy-pp-run" style="height:31px;padding:0 12px;border:0;border-radius:8px;font-size:11.5px;font-weight:700;cursor:pointer;color:#fff;background:linear-gradient(135deg,#6366f1,#8b5cf6);box-shadow:0 4px 12px rgba(99,102,241,0.28);">导出选中 (${nodes.length}) .docx</button>
+            </div>`;
+        const syncCount = () => {
+            const cnt = [...panel.querySelectorAll('.xy-pp-chk')].filter(c => c.checked).length;
+            const badge = panel.querySelector('#xy-pp-count');
+            const runBtn = panel.querySelector('#xy-pp-run');
+            if (badge) badge.textContent = `已选 ${cnt} / ${nodes.length}`;
+            if (runBtn && !_xyBatchExportRunning) {
+                runBtn.textContent = `导出选中 (${cnt}) .docx`;
+                runBtn.disabled = cnt === 0;
+                runBtn.style.opacity = cnt === 0 ? '0.45' : '1';
+            }
+        };
+        panel.onchange = syncCount;
+        panel.onclick = e => {
+            const act = e.target?.closest?.('[data-pp-act]')?.dataset?.ppAct;
+            if (act === 'all') { panel.querySelectorAll('.xy-pp-chk').forEach(c => c.checked = true); syncCount(); }
+            else if (act === 'none') { panel.querySelectorAll('.xy-pp-chk').forEach(c => c.checked = false); syncCount(); }
+            else if (act === 'inv') { panel.querySelectorAll('.xy-pp-chk').forEach(c => c.checked = !c.checked); syncCount(); }
+            else if (act === 'refresh') xyRenderCoursePapersPanel();
+            else if (e.target?.closest?.('#xy-pp-run')) {
+                const picked = [...panel.querySelectorAll('.xy-pp-chk')].filter(c => c.checked).map(c => _xyCoursePaperNodes[Number(c.dataset.idx)]).filter(Boolean);
+                const scope = {
+                    q: !!panel.querySelector('#xy-pp-q')?.checked,
+                    std: !!panel.querySelector('#xy-pp-std')?.checked,
+                    mine: !!panel.querySelector('#xy-pp-mine')?.checked
+                };
+                xyBatchExportCoursePapers(picked, scope);
+            }
+        };
+    }
+    async function xyBatchExportCoursePapers(pickedNodes, scope = { q: true, std: true, mine: true }) {
+        const statusEl = document.getElementById('xy-dl-ext-status');
+        const btn = document.getElementById('xy-pp-run');
+        const setMsg = t => { if (statusEl) statusEl.textContent = t; };
+        if (_xyBatchExportRunning) { _xyBatchExportAbort = true; setMsg('正在中止导出…'); return; }
+        const courseId = String(dlState.downloadCourseGroupKey || dlState.lastCourseGroupId || getCourseGroupId() || '');
+        if (!courseId) { setMsg('请先打开课程页面后再导出。'); return; }
+        if (!scope.q && !scope.std && !scope.mine) { setMsg('请至少勾选「题目」「标答」或「我的作答」之一。'); return; }
+        const nodes = Array.isArray(pickedNodes) && pickedNodes.length ? pickedNodes : _xyCoursePaperNodes;
+        if (!nodes.length) { setMsg('请先勾选至少一份作业/测验。'); return; }
+        _xyBatchExportAbort = false;
+        _xyBatchExportRunning = true;
+        if (btn) btn.textContent = '停止导出';
+        try {
+            const token = getCookie();
+            if (!token) { setMsg('未检测到登录 Token。'); return; }
+            const papers = [];
+            let wrongSaved = 0;
+            for (let i = 0; i < nodes.length; i++) {
+                if (_xyBatchExportAbort) break;
+                const { nid, title } = nodes[i];
+                setMsg(`拉题中 ${i + 1}/${nodes.length}：${title}`);
+                try {
+                    const r1 = await xyNativeFetch(`https://${domain}/api/jx-iresource/resource/queryResource/v3?node_id=${encodeURIComponent(nid)}`, { headers: { Authorization: `Bearer ${token}` } }, 20000);
+                    const d1 = await r1.json();
+                    const pid = String(d1?.data?.resource?.id || nid);
+                    const r2 = await xyNativeFetch(`https://${domain}/api/jx-iresource/survey/course/queryStuPaper/v2?paper_id=${encodeURIComponent(pid)}&group_id=${encodeURIComponent(courseId)}&node_id=${encodeURIComponent(nid)}`, { headers: { Authorization: `Bearer ${token}` } }, 30000);
+                    const d2 = await r2.json();
+                    const qs = d2?.data?.questions;
+                    if (!Array.isArray(qs) || !qs.length) continue;
+                    const ansList = d2?.data?.answer_record?.answers;
+                    const ansMap = new Map(Array.isArray(ansList) ? ansList.map(a => [String(a.question_id), a]) : []);
+                    const items = qs.map((q, idx) => {
+                        const qid = String(q.id || q.question_id || '');
+                        const a = ansMap.get(qid);
+                        const opts = Array.isArray(q.options || q.sub_items || q.selection) ? (q.options || q.sub_items || q.selection) : [];
+                        return {
+                            index: idx + 1,
+                            stem: String(hwExtractPlainText(q.title || q.content || q.description) || '').trim(),
+                            options: opts.map((o, oi) => `${String.fromCharCode(65 + oi)}. ${String(hwExtractPlainText(o?.content || o?.title || o?.text || o) || '').trim()}`).filter(Boolean),
+                            std: String(hwExtractPlainText(q.answer || q.standard_answer || '') || '').trim() || '暂无',
+                            mine: String(hwExtractPlainText(a?.answer || '') || '').trim() || '未作答',
+                            score: (a?.score !== undefined && a?.score !== null) ? `${a.score}/${q.score ?? q.total_score ?? '-'}` : ''
+                        };
+                    });
+                    papers.push({ title, items });
+                    wrongSaved += await xyWrongBookCapture(qs, d2.data, { courseId, nodeId: nid, paperId: pid, paperTitle: title });
+                } catch (_) {}
+                await new Promise(r => setTimeout(r, 300));
+            }
+            if (!papers.length) { setMsg(_xyBatchExportAbort ? '已中止导出。' : '未拉取到可导出的题目数据。'); return; }
+            const D = window.docx;
+            if (D && D.Document && D.Paragraph && D.TextRun && D.Packer) {
+                const children = [
+                    new D.Paragraph({ children: [new D.TextRun({ text: `课程作业汇编（courseId: ${courseId}）`, bold: true, size: 32 })], spacing: { after: 200 } })
+                ];
+                for (const paper of papers) {
+                    children.push(new D.Paragraph({ children: [new D.TextRun({ text: paper.title, bold: true, size: 26, color: '3730A3' })], spacing: { before: 240, after: 120 } }));
+                    for (const it of paper.items) {
+                        if (scope.q) {
+                            children.push(new D.Paragraph({ children: [new D.TextRun({ text: `${it.index}. ${it.stem}`, bold: true, size: 21 })], spacing: { before: 100, after: 40 } }));
+                            for (const opt of it.options) children.push(new D.Paragraph({ children: [new D.TextRun({ text: `    ${opt}`, size: 20 })], spacing: { after: 20 } }));
+                        } else {
+                            children.push(new D.Paragraph({ children: [new D.TextRun({ text: `第 ${it.index} 题`, bold: true, size: 21 })], spacing: { before: 100, after: 40 } }));
+                        }
+                        if (scope.std) children.push(new D.Paragraph({ children: [new D.TextRun({ text: '标准答案：', bold: true, size: 20, color: '059669' }), new D.TextRun({ text: it.std, size: 20 })], spacing: { after: 20 } }));
+                        if (scope.mine) children.push(new D.Paragraph({ children: [new D.TextRun({ text: `我的作答${it.score ? `（${it.score}）` : ''}：`, bold: true, size: 20, color: '4F46E5' }), new D.TextRun({ text: it.mine, size: 20 })], spacing: { after: 60 } }));
+                    }
+                }
+                const doc = new D.Document({ creator: '小雅辅助工具', title: `课程作业汇编-${courseId}`, sections: [{ children }] });
+                const blob = await D.Packer.toBlob(doc);
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `课程作业汇编-${courseId}.docx`;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+                setMsg(`✅ 已导出 ${papers.length} 份作业为 .docx，顺带归档错题 ${wrongSaved} 道。`);
+            } else {
+                const md = [`# 课程作业汇编（courseId: ${courseId}）`, ''];
+                for (const paper of papers) {
+                    md.push(`## ${paper.title}`, '');
+                    for (const it of paper.items) {
+                        if (scope.q) { md.push(`${it.index}. ${it.stem}`); it.options.forEach(o => md.push(`   ${o}`)); }
+                        if (scope.std) md.push(`- 标准答案：${it.std}`);
+                        if (scope.mine) md.push(`- 我的作答${it.score ? `（${it.score}）` : ''}：${it.mine}`);
+                        md.push('');
+                    }
+                }
+                const blob = new Blob([md.join('\n')], { type: 'text/markdown;charset=utf-8' });
+                const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `课程作业汇编-${courseId}.md`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+                setMsg(`⚠️ docx 库未就绪，已降级导出 ${papers.length} 份作业为 .md。`);
+            }
+            const wp = document.getElementById('xy-dl-wrong-panel');
+            if (wp && !wp.hidden) xyRenderWrongBook();
+        } finally {
+            _xyBatchExportRunning = false;
+            _xyBatchExportAbort = false;
+            if (btn) btn.textContent = '导出选中作业 (.docx)';
+        }
+    }
+    async function xyRenderWrongBook() {
+        const panel = document.getElementById('xy-dl-wrong-panel');
+        if (!panel) return;
+        const courseId = String(dlState.downloadCourseGroupKey || dlState.lastCourseGroupId || getCourseGroupId() || '');
+        const all = await xyExtDbGetAll('wrong_questions').catch(() => []);
+        const list = courseId ? all.filter(x => x.courseId === courseId) : all;
+        const scanCourseWrong = async () => {
+            if (!courseId) return;
+            const statusEl = document.getElementById('xy-dl-ext-status');
+            const setMsg = t => { if (statusEl) statusEl.textContent = t; };
+            const token = getCookie();
+            if (!token) { setMsg('未检测到登录 Token。'); return; }
+            setMsg('正在扫描本课已出分作业的错题…');
+            let added = 0;
+            try {
+                const survey = await xyOverviewFetchJson(`/api/jx-stat/group/task/survey/student?group_id=${encodeURIComponent(courseId)}`);
+                const arr = Array.isArray(survey) ? survey : (Array.isArray(survey?.data) ? survey.data : []);
+                for (let i = 0; i < arr.length; i++) {
+                    const it = arr[i], nid = String(it?.node_id || it?.nodeId || '');
+                    if (!nid) continue;
+                    setMsg(`扫描错题 ${i + 1}/${arr.length}：${it?.title || nid}`);
+                    try {
+                        const r1 = await xyNativeFetch(`https://${domain}/api/jx-iresource/resource/queryResource/v3?node_id=${encodeURIComponent(nid)}`, { headers: { Authorization: `Bearer ${token}` } }, 20000);
+                        const d1 = await r1.json();
+                        const pid = String(d1?.data?.resource?.id || nid);
+                        const r2 = await xyNativeFetch(`https://${domain}/api/jx-iresource/survey/course/queryStuPaper/v2?paper_id=${encodeURIComponent(pid)}&group_id=${encodeURIComponent(courseId)}&node_id=${encodeURIComponent(nid)}`, { headers: { Authorization: `Bearer ${token}` } }, 30000);
+                        const d2 = await r2.json();
+                        if (Array.isArray(d2?.data?.questions)) {
+                            added += await xyWrongBookCapture(d2.data.questions, d2.data, { courseId, nodeId: nid, paperId: pid, paperTitle: String(it?.title || nid) });
+                        }
+                    } catch (_) {}
+                    await new Promise(r => setTimeout(r, 250));
+                }
+                setMsg(added > 0 ? `✅ 扫描完成，共收集/更新 ${added} 道错题。` : '扫描完成，当前课程暂未发现错题。');
+            } catch (_) {
+                setMsg('扫描失败，请稍后重试。');
+            }
+            xyRenderWrongBook();
+        };
+        if (!list.length) {
+            panel.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:4px 0;">
+                <span style="font-size:11px;color:var(--xy-text-muted);">暂无错题记录。</span>
+                <button type="button" class="xy-mini-btn" data-wb="scan" style="padding:3px 9px;font-size:11px;border-radius:6px;">扫描本课错题</button>
+            </div>`;
+            panel.onclick = e => { if (e.target?.closest?.('[data-wb="scan"]')) scanCourseWrong(); };
+            return;
+        }
+        const hideAns = panel.dataset.hideAns === '1';
+        const wCardBg = T('rgba(15,23,42,0.45)', '#ffffff');
+        panel.innerHTML = `<div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
+            <div style="display:inline-flex;align-items:center;gap:6px;">
+                <span style="font-size:12px;font-weight:750;">本课错题本</span>
+                <span style="padding:1px 7px;border-radius:999px;font-size:10px;font-weight:700;background:${T('rgba(239,68,68,0.16)','#fef2f2')};color:${T('#fca5a5','#dc2626')};border:1px solid ${T('rgba(239,68,68,0.3)','#fecaca')};">${list.length} 道</span>
+            </div>
+            <div style="display:flex;gap:5px;">
+                <button type="button" class="xy-mini-btn" data-wb="scan" style="padding:2px 8px;font-size:10.5px;border-radius:6px;">扫描</button>
+                <button type="button" class="xy-mini-btn" data-wb="toggle-ans" style="padding:2px 8px;font-size:10.5px;border-radius:6px;">${hideAns ? '显示答案' : '遮答案重练'}</button>
+                <button type="button" class="xy-mini-btn" data-wb="export" style="padding:2px 8px;font-size:10.5px;border-radius:6px;">导出 .docx</button>
+            </div>
+        </div>` + list.slice(0, 50).map(q => `<div style="padding:8px 10px;border:1px solid var(--xy-border);border-radius:8px;background:${wCardBg};margin-bottom:6px;font-size:11px;line-height:1.55;">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:3px;">
+                <span style="font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(q.paperTitle || '作业')}</span>
+                <span style="flex:none;padding:0 6px;border-radius:999px;font-size:10px;font-weight:700;background:${T('rgba(239,68,68,0.15)','#fef2f2')};color:${T('#fca5a5','#dc2626')};font-variant-numeric:tabular-nums;">${escapeHtml(String(q.myScore))}/${escapeHtml(String(q.totalScore))}</span>
+            </div>
+            <div style="margin:3px 0;">${escapeHtml(q.stem)}</div>
+            ${hideAns ? '' : `<div style="margin-top:4px;padding:5px 7px;border-radius:6px;background:${T('rgba(15,23,42,0.4)','#f8fafc')};font-size:10.5px;">
+                <div style="color:${T('#a5b4fc','#4338ca')};">我的作答：${escapeHtml(q.myAnswer || '—')}</div>
+                <div style="color:${T('#6ee7b7','#059669')};margin-top:1px;">标准答案：${escapeHtml(q.stdAnswer || '—')}</div>
+            </div>`}
+            <div style="margin-top:6px;display:flex;gap:6px;">
+                <button type="button" class="xy-mini-btn" data-wb-master="${escapeHtml(q.uid)}" style="padding:2px 8px;font-size:10.5px;border-radius:6px;">${q.mastered ? '已掌握 ✓' : '标为已掌握'}</button>
+                <button type="button" class="xy-mini-btn" data-wb-del="${escapeHtml(q.uid)}" style="padding:2px 8px;font-size:10.5px;border-radius:6px;color:#ef4444;">删除</button>
+            </div>
+        </div>`).join('');
+        panel.onclick = async e => {
+            const act = e.target?.closest?.('[data-wb]')?.dataset?.wb;
+            const mUid = e.target?.dataset?.wbMaster;
+            const dUid = e.target?.dataset?.wbDel;
+            if (act === 'scan') { scanCourseWrong(); }
+            else if (act === 'toggle-ans') { panel.dataset.hideAns = hideAns ? '0' : '1'; xyRenderWrongBook(); }
+            else if (act === 'export') {
+                const D = window.docx;
+                if (D && D.Document && D.Paragraph && D.TextRun && D.Packer) {
+                    const children = [
+                        new D.Paragraph({ children: [new D.TextRun({ text: `课程错题汇编（${list.length} 道）`, bold: true, size: 32 })], spacing: { after: 200 } })
+                    ];
+                    list.forEach((q, i) => {
+                        children.push(new D.Paragraph({ children: [new D.TextRun({ text: `${i + 1}. ${q.paperTitle || '作业'}（${q.myScore}/${q.totalScore}）`, bold: true, size: 22, color: 'DC2626' })], spacing: { before: 160, after: 40 } }));
+                        children.push(new D.Paragraph({ children: [new D.TextRun({ text: String(q.stem || ''), size: 21 })], spacing: { after: 40 } }));
+                        children.push(new D.Paragraph({ children: [new D.TextRun({ text: '我的作答：', bold: true, size: 20, color: '4F46E5' }), new D.TextRun({ text: String(q.myAnswer || '—'), size: 20 })], spacing: { after: 20 } }));
+                        children.push(new D.Paragraph({ children: [new D.TextRun({ text: '标准答案：', bold: true, size: 20, color: '059669' }), new D.TextRun({ text: String(q.stdAnswer || '—'), size: 20 })], spacing: { after: 60 } }));
+                    });
+                    const doc = new D.Document({ creator: '小雅辅助工具', title: `错题汇编-${courseId || 'all'}`, sections: [{ children }] });
+                    const blob = await D.Packer.toBlob(doc);
+                    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `错题汇编-${courseId || 'all'}.docx`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+                } else {
+                    const md = ['# 课程错题汇编', '', ...list.map((q, i) => `### ${i + 1}. ${q.paperTitle || ''} (${q.myScore}/${q.totalScore})\n${q.stem}\n- 我的作答：${q.myAnswer || '—'}\n- 标准答案：${q.stdAnswer || '—'}\n`)].join('\n');
+                    const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+                    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `错题汇编-${courseId || 'all'}.md`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+                }
+            } else if (mUid) {
+                const item = await xyExtDbGet('wrong_questions', mUid);
+                if (item) { item.mastered = !item.mastered; await xyExtDbPut('wrong_questions', item); xyRenderWrongBook(); }
+            } else if (dUid) {
+                await xyExtDbDelete('wrong_questions', dUid); xyRenderWrongBook();
+            }
+        };
+    }
+
+    /* ========== 功能 4：签到状态联动三件套（实测 /api/jx-iresource/register/student） ========== */
+    async function xyAttendanceSyncCourse(course) {
+        if (!course?.courseId) return null;
+        const res = await xyOverviewFetchJson(`/api/jx-iresource/register/student?group_id=${encodeURIComponent(course.courseId)}`);
+        const list = Array.isArray(res) ? res : (Array.isArray(res?.data) ? res.data : []);
+        const prev = await xyExtDbGet('attendance_snapshots', course.courseId).catch(() => null);
+        const prevMap = new Map((prev?.records || []).map(r => [String(r.register_id), r.status]));
+        const absentList = list.filter(r => Number(r.status) !== 1);
+        const newlyAbsent = absentList.filter(r => prevMap.get(String(r.register_id)) !== r.status);
+        course.absentCount = absentList.length;
+        course.registerTotal = list.length;
+        const buckets = new Map();
+        for (const r of list) {
+            const ms = Number(r.start_time);
+            if (!Number.isFinite(ms)) continue;
+            const d = new Date(ms);
+            const k = `周${'日一二三四五六'[d.getDay()]} ${String(d.getHours()).padStart(2,'0')}:00`;
+            buckets.set(k, (buckets.get(k) || 0) + 1);
+        }
+        await xyExtDbPut('attendance_snapshots', {
+            courseId: course.courseId, records: list, absentCount: absentList.length,
+            newlyAbsentCount: newlyAbsent.length, peakBuckets: [...buckets.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3),
+            updatedAt: Date.now()
+        }).catch(() => {});
+        return { total: list.length, absentCount: absentList.length, newlyAbsent };
     }
     /** 顶部统计摘要渲染：总课程数与各类计数汇总文案。
      * [DEEP-DOC]
@@ -13055,27 +14134,23 @@ function xyChoiceIds(items, raw) {
     const EMBEDDED_NOTICE = {
       "board": "xy-bc",
       "cacheKey": "xy_notice_cache",
-      "title": "3.7.8.1 · 聊天室用户协议与隐私条款上线",
-      "updatedAt": "2026-12-30",
+      "title": "3.7.8.2 · 12.31 16:00更新",
+      "updatedAt": "2026-12-31",
       "items": [
-        "学习社区聊天室内置完整《用户协议与隐私条款》，新增明示勾选确认门禁与随时查阅/撤回同意入口。",
+        "新增成绩测算、作业导出（.docx）、错题本、文件夹镜像同步、签到记录卡片与聊天室课件页链接卡，用户协议改为在线加载。",
         "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
-        "更新后刷新小雅页面，点击「学习社区 → 交流」即可查阅条款并参与讨论。",
+        "强制静音默认改为 OFF；更新后刷新小雅页面即可体验全部新功能。",
         "查看演示：https://video.fieldlu.top/"
       ],
-      "version": "3.7.8.1"
+      "version": "3.7.8.2"
     };
     const EMBEDDED_COMMUNITY = {
-      "title": "聊天室用户协议、隐私条款与技术公开",
-      "version": "3.7.8.1",
-      "updatedAt": "2026-12-30",
+      "title": "其他",
+      "version": "3.7.8.2",
+      "updatedAt": "2026-12-31",
       "items": [
-        "【协议与自愿原则】本聊天室为开源个人工具（AGPL-3.0）附带的非营利实验模块，与小雅平台及高校无关。点击同意或使用即接受协议，不同意请勿进入（不影响「小雅工具」其他功能）；未满 18 周岁须经监护人同意。",
-        "【发言规范与责任】消息对所有登录用户公开，发言者自负法律责任。严禁违法涉政、暴恐赌毒色情、辱骂网暴开盒、个人敏感信息（姓名/学号/手机/住址/密码/Token）、外链引流及替考代写买卖账号；违规自动拦截，超管有权删帖或禁言。",
-        "【技术公开·核验与匿名】HTTPS 发往 Supabase（新加坡）Edge Function（hm-forum），仅向本校 /api/jx-auth/oauth2/info 只读校验提取 user_id，绝不保存或记录 token、密码及个人资料；内存中以 SHA-256 单向哈希生成不可逆匿名昵称后立即丢弃 user_id。",
-        "【技术公开·隔离与审核】数据存于独立非公开 Schema hm_forum（全表 RLS + 公共角色全撤权，仅受控 RPC 访问）。单条限 300 字，撤回/删除清空正文无备份；写入前经繁简/同形字/拼音/跨条拼接检测与滚动哈希桶限流，超管操作记入审计日志；打开时每 8 秒轮询。",
-        "【免责与撤回】按现状（AS-IS）免费提供，不担保永久可用或数据不丢；作者可随时修订条款或关停服务。可随时在聊天室顶部「协议」中查阅完整条款或一键「撤回同意并退出」；举报请点顶部「反馈」。",
-        "【支持与主页】Enter 发送，Shift + Enter 换行。题库免费开放（受每日存储额度限制），自愿打赏：https://afdian.com/a/blankarios ｜ 作者主页：https://fieldlu.top/"
+        "作者主页：https://fieldlu.top/",
+        "自愿打赏：https://afdian.com/a/blankarios"
       ]
     };
     /** 一键互动组合拳：串行执行 autoLikeAction + autoReplyAction（点赞完再回
@@ -15672,6 +16747,7 @@ const tid = e.target.getAttribute('data-tid');
         else if(q.type===13){const li=sItems.filter(it=>it&&it.is_target_opt!==true),ri=sItems.filter(it=>it&&it.is_target_opt===true);tpl+='左侧：\n';li.forEach((opt,ii)=>{const ol=String.fromCharCode(65+ii);const po=hwParseRichContent(opt.value);const ot=po.text,segs=po.segments&&po.segments.length?po.segments:(ot?[{type:'text',value:ot}]:[]);hwCollectImages(qi,po,ol);const d={id:opt.id,letter:ol,text:ot,segments:segs};mLeft.push(d);pq.matchingLeftItems.push(d);tpl+='   '+ol+'. '+ot+'\n'});tpl+='\n   右侧候选：\n';ri.forEach((opt,ii)=>{const ol=String.fromCharCode(97+ii);const po=hwParseRichContent(opt.value);const ot=po.text,segs=po.segments&&po.segments.length?po.segments:(ot?[{type:'text',value:ot}]:[]);hwCollectImages(qi,po,ol);const d={id:opt.id,letter:ol,text:ot,segments:segs};mRight.push(d);pq.matchingRightItems.push(d);tpl+='   '+ol+'. '+ot+'\n'})}
         tpl+='\n';hwQuestionsData.push({index:qi,id:q.id,type:q.type,score:q.score,titleText:qTitle,options:rOpts,matchingLeftItems:mLeft,matchingRightItems:mRight,sItems});hwPdfQuestions.push(pq)});
         hwExtractedText=tpl;hwActiveTaskKey=hwBuildTaskKey(hwGroupId,hwNodeId,hwPaperId);hwSubmissionResult=hwBuildSubmissionResult(json.data);hwActiveTab='answer';
+        if (hwSubmissionResult && hwQuestionsData.length) { xyWrongBookCapture(hwQuestionsData, hwSubmissionResult, { courseId: hwGroupId, nodeId: hwNodeId, paperId: hwPaperId }).catch(() => {}); }
         /* 自动切区的闸门（用户要求：后台任务一律不调动 UI）。
            题卷可以由三条路进来 —— 平台响应钩子、主动拉题、后台自动上传/扫描；
            后两者在用户根本没点作业的时候也会拿到数据。原先只要 hwQuestionsData 非空
@@ -20319,6 +21395,7 @@ var XYExport = (function (Hinote) {  'use strict';
                 #xy-super-console .xy-course-dashboard-task-group.is-expired { --xy-task-accent:var(--xy-danger); }
                 #xy-super-console .xy-course-dashboard-task-group.is-uncertain { --xy-task-accent:#8b7aa8; }
                 #xy-super-console .xy-course-dashboard-task-group summary { display:flex; align-items:center; justify-content:space-between; padding:6px 8px; color:var(--xy-task-accent); cursor:pointer; font-size:9.5px; font-weight:750; list-style:none; }
+                #xy-super-console .xy-course-dashboard-task-group.is-locked { --xy-task-accent:var(--xy-text-muted); }
                 #xy-super-console .xy-course-dashboard-task-group summary::-webkit-details-marker { display:none; }
                 #xy-super-console .xy-course-dashboard-task-group summary::after { content:''; margin-left:5px; font-size:10px; }
                 #xy-super-console .xy-course-dashboard-task-group:not([open]) summary::after { content:''; }
@@ -20966,9 +22043,10 @@ var XYExport = (function (Hinote) {  'use strict';
                     <div class="xy-course-dashboard-tools">
                         <input id="xy-course-dashboard-search" class="xy-course-dashboard-search" type="search" aria-label="搜索进行中课程" placeholder="搜索课程">
                         <div id="xy-course-dashboard-filters" class="xy-course-dashboard-filters" role="group" aria-label="筛选课程状态">
-                            <button class="xy-course-dashboard-filter is-active" type="button" data-course-filter="all" aria-pressed="true">全部</button>
-                            <button class="xy-course-dashboard-filter" type="button" data-course-filter="pending" aria-pressed="false">有待办</button>
-                            <button class="xy-course-dashboard-filter" type="button" data-course-filter="no-pending" aria-pressed="false">无待办</button>
+                            <button class="xy-course-dashboard-filter is-active" type="button" data-course-filter="all" aria-pressed="true" style="white-space:nowrap;padding:4px 7px;font-size:11.5px;">全部</button>
+                            <button class="xy-course-dashboard-filter" type="button" data-course-filter="pending" aria-pressed="false" style="white-space:nowrap;padding:4px 7px;font-size:11.5px;">有待办</button>
+                            <button class="xy-course-dashboard-filter" type="button" data-course-filter="no-pending" aria-pressed="false" style="white-space:nowrap;padding:4px 7px;font-size:11.5px;">无待办</button>
+                            <button class="xy-course-dashboard-filter" type="button" data-course-filter="absent" aria-pressed="false" style="white-space:nowrap;padding:4px 7px;font-size:11.5px;">有缺勤</button>
                         </div>
                     </div>
                     <div id="xy-course-dashboard-list" class="xy-course-dashboard-list"></div>
@@ -21180,6 +22258,14 @@ var XYExport = (function (Hinote) {  'use strict';
                         <button type="button" data-seg="other" role="tab">其他</button>
                     </div>
                 </div>
+                <div id="xy-dl-ext-bar" style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:6px 0 4px;">
+                    <button type="button" class="xy-mini-btn" id="xy-dl-mirror-btn" title="按章节目录增量同步到本地文件夹" style="height:29px;border-radius:7px;font-size:11.5px;justify-content:center;">镜像同步</button>
+                    <button type="button" class="xy-mini-btn" id="xy-dl-export-papers-btn" title="勾选任意作业/测验导出 Word (.docx)" style="height:29px;border-radius:7px;font-size:11.5px;justify-content:center;">作业导出</button>
+                    <button type="button" class="xy-mini-btn" id="xy-dl-wrong-btn" title="查看/重练/导出本课错题" style="height:29px;border-radius:7px;font-size:11.5px;justify-content:center;">错题本</button>
+                </div>
+                <div id="xy-dl-ext-status" style="font-size:11px;color:var(--xy-text-muted);padding:0 2px 4px;line-height:1.5;"></div>
+                <div id="xy-dl-papers-panel" hidden style="display:none;max-height:290px;overflow:auto;padding:8px 10px;margin:4px 0 6px;border:1px solid var(--xy-border);border-radius:8px;background:${T('rgba(15,23,42,0.35)','#f8fafc')};"></div>
+                <div id="xy-dl-wrong-panel" hidden style="display:none;max-height:240px;overflow:auto;padding:8px 10px;margin:4px 0 6px;border:1px solid var(--xy-border);border-radius:8px;background:${T('rgba(15,23,42,0.35)','#f8fafc')};"></div>
                 <div class="xy-dl-listmeta">
                     <span class="xy-dl-listhint" id="xy-dl-listhint">按单元顺序</span>
                     <label id="xy-dl-hidden-filter-wrap" class="xy-dl-switch is-off" title="本课程未返回隐藏资源">

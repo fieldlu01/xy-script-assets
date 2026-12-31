@@ -78,10 +78,10 @@ test('学习社区发布入口与升级提醒',()=>{
     assert.ok(latest.notes.join(' ').includes('学习社区'));
     assert.ok(script.includes("notes: '交流', ai: '精读'"));
     assert.ok(!script.includes("if (firstMount) selectWorkspace(true)"));
-    assert.ok(script.includes("!wasOpen) setTab('notes')"));
+    assert.ok(script.includes("!wasOpen) setTab("));
     assert.ok(script.includes('/functions/v1/hm-forum'));
     assert.ok(read('notice_new.json').includes(latest.links.watch.url));
-    assert.ok(read('notice_new2.json').includes('聊天室'));
+    assert.ok(read('notice_new2.json').includes('fieldlu.top'));
     const preview='docs/community-'+latest.version+'.png';
     assert.ok(read('README.md').includes(preview));
     assert.ok(fs.statSync(path.join(__dirname,'..',preview)).size>1000);
