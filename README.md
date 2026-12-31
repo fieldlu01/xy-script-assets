@@ -1,6 +1,6 @@
 # 小雅辅助工具 · 用户手册
 
-**3.7.8.2 成绩测算、作业导出与错题本、镜像同步、签到记录及在线协议** · [安装最新版](https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js) · [在线观看聊天室演示（录制于 3.7.8.0）](https://video.fieldlu.top/) · [打赏作者 · 爱发电](https://afdian.com/a/blankarios)
+**3.7.8.2 成绩测算、作业导出与错题本、镜像同步、签到记录及在线协议** · [安装最新版](https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js) · [在线观看 3.7.8 总览宣传片](https://video.fieldlu.top/) · [打赏作者 · 爱发电](https://afdian.com/a/blankarios)
 
 适用平台 `whut.ai-augmented.com` · 当前版本 **3.7.8.2** · 开源协议 AGPL-3.0
 
