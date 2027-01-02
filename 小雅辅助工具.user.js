@@ -9570,7 +9570,7 @@ function xyChoiceIds(items, raw) {
                         failedFiles.push(file);
                         const vodHint = file.source === 'vod' ? '（VOD视频未转码或不可直链，请先在播放页打开一次该视频）' : '';
                         logMsg( '获取失败 · ' + file.name + vodHint, 'error', true );
-                    } else if (dlState.downloadExternal) {
+                    } else if (dlState.downloadExternal && !/\.pdf$/i.test(String(file.name || ''))) {
                         dlExternalHandoff(url, file.name);
                         dlHistoryPush(file, url);
                         done++;
