@@ -1,3 +1,10 @@
+## 3.7.8.3 (2027-01-02)
+
+### 问题修复
+
+- 修复 **跨域 OSS PDF 下载跳转当前页**：`dlExternalHandoff` 补充 `target="_blank"` 与 `rel="noopener noreferrer"`，避免在当前标签页直接打开 PDF。
+- 优化 **跨域下载回退与 MIME 解析**：`downloadFile` 与 `dlFetchBytes` 在跨域 `fetch` 失败（非取消、非 HTTP 状态错）时自动回退到特权通道（先匿名、失败再带凭据重试一次）；`gmDownloadFile` 默认 MIME 改为 `application/octet-stream` 并兼容从 `resp.responseHeaders` 解析 `Content-Type`。
+
 ## 3.7.8.2 (2026-12-31)
 
 ### 新功能与体验优化

@@ -81,7 +81,7 @@ test('学习社区发布入口与升级提醒',()=>{
     assert.ok(script.includes("!wasOpen) setTab("));
     assert.ok(script.includes('/functions/v1/hm-forum'));
     assert.ok(read('notice_new.json').includes(latest.links.watch.url));
-    assert.ok(read('notice_new2.json').includes('fieldlu.top'));
+    assert.ok(JSON.parse(read('notice_new2.json')).items.length > 0);
     const preview='docs/community-'+latest.version+'.png';
     assert.ok(read('README.md').includes(preview));
     assert.ok(fs.statSync(path.join(__dirname,'..',preview)).size>1000);

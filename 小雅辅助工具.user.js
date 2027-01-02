@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name 小雅辅助工具（功能最全的小雅脚本）
 // @namespace https://gitee.com/fieldlu/xy-script-assets
-// @version 3.7.8.2
+// @version 3.7.8.3
 // @description 小雅平台交互增强脚本，集成多类快捷能力，适配平台各类常用操作场景。
 // @author Confidential
 // @license AGPL-3.0-or-later
@@ -2589,7 +2589,7 @@ function xyChoiceIds(items, raw) {
         } catch (e) { return; }
 
         var PREFIX = 'xygm:';
-        var SCRIPT_VERSION = '3.7.8.2';
+        var SCRIPT_VERSION = '3.7.8.3';
 
         function gmRead(key) {
             try {
@@ -9089,8 +9089,15 @@ function xyChoiceIds(items, raw) {
                     onload: (resp) => {
                         if (settled) return;
                         if (resp.status >= 200 && resp.status < 300 && resp.response) {
-                            let mime = 'video/mp4';
-                            try { mime = resp.getResponseHeader('Content-Type') || mime; } catch(e) {}
+                            let mime = 'application/octet-stream';
+                            try {
+                                mime = (typeof resp.getResponseHeader === 'function' && resp.getResponseHeader('Content-Type')) || '';
+                                if (!mime && resp.responseHeaders) {
+                                    const m = /^content-type:\s*([^\r\n;]+)/im.exec(String(resp.responseHeaders));
+                                    if (m && m[1]) mime = m[1].trim();
+                                }
+                                if (!mime) mime = 'application/octet-stream';
+                            } catch(e) { mime = 'application/octet-stream'; }
                             const blob = new Blob([resp.response], { type: mime });
                             const objectUrl = URL.createObjectURL(blob);
                             const a = document.createElement('a');
@@ -9159,9 +9166,19 @@ function xyChoiceIds(items, raw) {
         // 用户终止（AbortError）与其它错误原样上抛，不改变既有语义。
         return xyFetchStreamDownload(url, filename, signal, onProgress).catch(error => {
             if ((signal && signal.aborted) || (error && error.name === 'AbortError')) throw error;
-            if (!error || error.name !== 'DlChannelStall') throw error;
-            console.warn('[小雅] 原生下载通道无响应，改走特权通道重取:', filename);
-            return gmDownloadFile(url, filename, signal, onProgress);
+            const msg = (error && error.message) || '';
+            let isCrossOrigin = false;
+            try { isCrossOrigin = new URL(String(url), window.location.origin).origin !== window.location.origin; } catch (e) {}
+            const shouldFallback = (error && error.name === 'DlChannelStall') || (isCrossOrigin && !/^HTTP \d+/.test(msg));
+            if (!shouldFallback) throw error;
+            console.warn('[小雅] 原生下载通道失败或无响应，改走特权通道重取:', filename, msg);
+            return gmDownloadFile(url, filename, signal, onProgress, true).catch(gmError => {
+                const gmMsg = (gmError && gmError.message) || '';
+                if ((signal && signal.aborted) || (gmError && gmError.name === 'AbortError')) throw gmError;
+                if (/^HTTP \d+/.test(gmMsg)) throw gmError;
+                console.warn('[小雅] 匿名特权通道失败，改为带凭据重试一次:', filename, gmMsg);
+                return gmDownloadFile(url, filename, signal, onProgress, false);
+            });
         });
     }
     /**
@@ -10883,10 +10900,19 @@ function xyChoiceIds(items, raw) {
         if (xyIsCrossOriginMedia(url)) return dlGmBytes(url, signal);
         const token = getCookie();
         if (!token) throw new Error('登录凭证已失效，请刷新页面后重试');
-        const res = await fetch(url, { signal: signal || undefined, headers: { Authorization: 'Bearer ' + token } });
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const buffer = await res.arrayBuffer();
-        return new Uint8Array(buffer);
+        let isCrossOrigin = false;
+        try { isCrossOrigin = new URL(String(url), window.location.origin).origin !== window.location.origin; } catch (e) {}
+        try {
+            const res = await fetch(url, { signal: signal || undefined, headers: { Authorization: 'Bearer ' + token } });
+            if (!res.ok) throw new Error('HTTP ' + res.status);
+            const buffer = await res.arrayBuffer();
+            return new Uint8Array(buffer);
+        } catch (error) {
+            const msg = (error && error.message) || '';
+            if ((signal && signal.aborted) || (error && error.name === 'AbortError') || !isCrossOrigin || /^HTTP \d+/.test(msg)) throw error;
+            console.warn('[小雅] 跨域 fetch 读取字节失败，改走特权通道:', url, msg);
+            return dlGmBytes(url, signal);
+        }
     }
 
     /** 逐个解析直链（失败记 null），导出族共用；onStep 用于刷进度。 */
@@ -11521,6 +11547,8 @@ function xyChoiceIds(items, raw) {
         const safeName = xySanitizeDownloadFilename(name);
         const a = document.createElement('a');
         a.href = url;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
         a.download = safeName;
         a.style.display = 'none';
         a.setAttribute('data-downloadurl', 'application/octet-stream:' + safeName + ':' + url);
@@ -14134,23 +14162,26 @@ function xyChoiceIds(items, raw) {
     const EMBEDDED_NOTICE = {
       "board": "xy-bc",
       "cacheKey": "xy_notice_cache",
-      "title": "3.7.8.2 · 12.31 16:00更新",
-      "updatedAt": "2026-12-31",
+      "title": "3.7.8.3 · 01.02 更新",
+      "updatedAt": "2027-01-02",
       "items": [
-        "新增成绩测算、作业导出（.docx）、错题本、文件夹镜像同步、签到记录卡片与聊天室课件页链接卡，用户协议改为在线加载。",
+        "修复跨域 OSS PDF 下载问题：外部下载器模式不再在当前页跳转；原生 fetch 失败时自动回退至特权通道并兼容 Content-Type 解析。",
         "立即更新：https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
-        "强制静音默认改为 OFF；更新后刷新小雅页面即可体验全部新功能。",
+        "如需 PDF 直接下载保存，请关闭「外部下载器」开关以走浏览器 Blob 下载通道。",
         "查看演示：https://video.fieldlu.top/"
       ],
-      "version": "3.7.8.2"
+      "version": "3.7.8.3"
     };
     const EMBEDDED_COMMUNITY = {
-      "title": "其他",
-      "version": "3.7.8.2",
-      "updatedAt": "2026-12-31",
+      "title": " ValleyTalk-CN：让星露谷的村民接入大模型的模组",
+      "version": "3.7.8.3",
+      "updatedAt": "2027-01-02",
       "items": [
-        "作者主页：https://fieldlu.top/",
-        "自愿打赏：https://afdian.com/a/blankarios"
+        "· 左Alt+右键 → 直接打字聊，能多轮追问",
+        "· 砍价成交：先验金币背包，放包成功才扣款",
+        "· 村民看得见你的技能、矿深、体力和委托",
+        "· 好感真切变化，聊天八卦传遍小镇",
+        "Nexus: https://www.nexusmods.com/stardewvalley/mods/58296"
       ]
     };
     /** 一键互动组合拳：串行执行 autoLikeAction + autoReplyAction（点赞完再回

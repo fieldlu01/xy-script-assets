@@ -1,6 +1,6 @@
 {
-  "version": "3.7.8.2",
-  "updatedAt": "2026-12-31",
+  "version": "3.7.8.3",
+  "updatedAt": "2027-01-02",
   "installUrl": "https://gitee.com/fieldlu/xy-script-assets/raw/main/%E5%B0%8F%E9%9B%85%E8%BE%85%E5%8A%A9%E5%B7%A5%E5%85%B7.user.js",
   "links": {
     "install": {
@@ -21,8 +21,8 @@
     }
   },
   "notes": [
-    "新增成绩测算、作业导出（Word）、错题本、文件夹镜像同步与签到记录卡片，并优化课程总览缺勤筛选。",
-    "学习社区聊天室支持附带当前课件页位置链接卡，用户协议改为在线加载（Gitee forum_legal.json）。",
-    "修复未开始任务口径、子页签与草稿记忆、默认强制静音 OFF 及废弃旧批注轮询。"
+    "修复跨域 OSS PDF 下载跳转当前页问题（外部下载器模式改为新标签页打开）。",
+    "downloadFile 与 dlFetchBytes 新增跨域 fetch 失败自动回退特权通道，并兼容从 responseHeaders 解析 Content-Type。",
+    "学习社区及原有功能保持不变；如需 PDF 直接下载保存，请关闭「外部下载器」开关。"
   ]
 }
